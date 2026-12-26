@@ -22,6 +22,8 @@ export class Room {
     const cx = clamp(x, -1, this.w), cy = clamp(y, -1, this.h);
     return Room.beyond(this.x + cx, this.y + cy) ? (edge === INK ? INK : edge === SOLID ? SOLID : EMPTY) : SOLID;
   }
+  // Ink, or a pin standing in it.
+  wet(x, y) { const t = this.tile(x, y); return t === INK || (t === PIN && (this.tile(x, y - 1) === INK || this.tile(x, y + 1) === INK)); }
   fill(t, x, y, w, h) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < this.w && j < this.h) this.t[j * this.w + i] = t; }
   lit(x, y) { return (this.glow.get(this.idx(x, y)) || 0) > 0.42; }
   gloomSolid(x, y) { return (this.glow.get(this.idx(clamp(x, 0, this.w - 1), clamp(y, 0, this.h - 1))) || 0) < 0.5; }
@@ -48,6 +50,7 @@ class Builder {
   t(t, x, y, w = 1, h = 1) { this.r.fill(t, x, y, w, h); return this; }
   pins(x, y, w) { return this.t(PIN, x, y, w, 1); }
   add(type, x, y, o = {}) { this.r.props.push({ type, x, y, ...o }); return this; }
+  peg(form, x, y, o = {}) { return this.add("loan", x, y, { form, ...o }); }
   foe(kind, x, y, o = {}) { this.r.foes.push({ kind, x, y, ...o }); return this; }
   up(x, y, w, h, power = 2) { this.r.winds.push({ x: x * T, y: y * T, w: w * T, h: h * T, power, dir: 0 }); return this; }
   wind(x, y, w, h, power, dir) { this.r.winds.push({ x: x * T, y: y * T, w: w * T, h: h * T, power, dir }); return this; }

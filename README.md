@@ -2,6 +2,8 @@
 
 A browser metroidvania drawn like a paper shadow theatre. You are a stray shadow in Tallow, a town built inside a lamp. A small flame follows you. Borrow the shadows of six sleeping townsfolk, then give them all back.
 
+A borrowed shape stays behind when you leave the room, unless you have a **knot** to remember it by. There are five knots hidden in the town. One knot keeps one shape, so when they are full you choose what to forget.
+
 ![A giant hare's shadow thrown on the orchard wall by the flame](docs/orchard.jpg)
 
 **The one rule:** the nearer the flame, the greater the shadow. It works on you and on the monsters.
@@ -16,6 +18,7 @@ A browser metroidvania drawn like a paper shadow theatre. You are a stray shadow
 | Click or F | Act, or borrow a glowing shadow |
 | Shift or right click | Slip through danger |
 | 1 to 7, wheel, Q E | Change shape |
+| T | Knots: choose what to remember and what to forget |
 | M or Tab | Map |
 
 Touch and gamepads work too. Progress is saved in your browser.
@@ -44,4 +47,4 @@ Plain JavaScript modules and one canvas. All the art is drawn in code and all th
 npm test
 ```
 
-This checks that the map joins up, then plays every boss and the ending without a screen. `npm run test:routes` searches for a way through the rooms using the real movement code. The other files in `test/` drive a real browser and need Playwright.
+This checks that the map joins up, then plays every boss and the ending without a screen. `npm run test:routes` searches for a way through the rooms using the real movement code, and checks that plain Ink cannot get through the ones that need another shape. The other files in `test/` drive a real browser and need Playwright.

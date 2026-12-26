@@ -81,6 +81,13 @@ export const FOE = {
   nib(c, o) { const s = Math.sin(o.t * 12) * 5; c.save(); c.translate(0, -10); c.rotate(clamp(o.vy / 500, -0.6, 0.6)); fillP(c, "M27 0Q8 -11 -10 -9L-16 0L-10 9Q8 11 27 0Z"); c.beginPath(); c.moveTo(-13, 0); c.lineTo(-29, -10 + s); c.lineTo(-24, s * 0.5); c.lineTo(-29, 10 + s); c.fill(); holes(c, o, () => { c.lineWidth = 1.2; c.beginPath(); c.moveTo(25, 0); c.lineTo(6, 0); c.stroke(); dot(c, 4, 0, 2.4); }); if (o.hole) { c.fillStyle = o.eye; dot(c, -4, -4, 2.2); c.fillStyle = o.ink; } c.restore(); },
   shy(c, o) { c.save(); if (!o.lit) c.rotate(Math.sin(o.run * 2) * 0.07); line(c, 3.4, 0, -28, 0, -4); line(c, 3, -12, 0, 0, -6, 12, 0); fillP(c, "M-11 -26Q-6 -34 -9 -42Q-20 -52 -14 -62Q-7 -66 -3 -68V-73H3V-68Q7 -66 14 -62Q20 -52 9 -42Q6 -34 12 -26Q0 -21 -11 -26Z"); dot(c, 0, -76, 4); holes(c, o, () => { c.setLineDash([3, 3]); c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, -66); c.lineTo(0, -26); c.moveTo(-12, -57); c.quadraticCurveTo(0, -50, 12, -57); c.stroke(); c.setLineDash([]); }); if (!o.lit) eyes(c, o, 3, -58, 3, 9, 0.6); c.restore(); },
 };
+// A corner of handkerchief, tied. Drawn round 0,0, about 26 high.
+export function knot(c, x, y, s, col, tied, cloth) {
+  c.save(); c.translate(x, y); c.scale(s, s); c.fillStyle = c.strokeStyle = col; c.lineJoin = "round"; c.lineCap = "round";
+  if (cloth) { c.save(); c.fillStyle = cloth; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-20, 6, -17, 26); c.quadraticCurveTo(-9, 21, -4, 28); c.quadraticCurveTo(3, 21, 9, 27); c.quadraticCurveTo(13, 20, 18, 23); c.quadraticCurveTo(17, 6, 0, 0); c.fill(); c.restore(); }
+  c.beginPath(); c.moveTo(-3, -3); c.quadraticCurveTo(-18, -19, -15, -5); c.quadraticCurveTo(-13, 2, -3, 1); c.moveTo(3, -3); c.quadraticCurveTo(18, -19, 15, -5); c.quadraticCurveTo(13, 2, 3, 1); c.lineWidth = tied ? 4 : 2.6; if (!tied) c.setLineDash([4, 4]); c.stroke(); c.setLineDash([]);
+  if (tied) { c.beginPath(); c.ellipse(0, -1, 5.5, 6.5, 0, 0, TAU); c.fill(); } c.restore();
+}
 export function frame(c, w, h, r) { c.beginPath(); c.roundRect(-w / 2, -h, w, h, r); c.fill(); }
 
 // ───── people, frozen mid-gesture ─────
@@ -108,6 +115,8 @@ export const THING = {
   teapot(c, o) { fillP(c, "M-26 0H26V-5H-26Z"); c.save(); c.translate(0, -4); c.scale(0.72, 0.72); FORM.teapot(c, { ...o, hole: o.hole, eye: "transparent", run: 0, vx: 0 }); c.restore(); },
   wheel(c, o) { c.save(); c.rotate(-0.12); FORM.wheel(c, { ...o, eye: "transparent" }); c.restore(); },
   crown(c, o) { fillP(c, "M-20 0H20L15 -8H-15Z"); fillP(c, "M-12 -8H12V-20H-12Z"); c.save(); c.translate(0, -20); fillP(c, "M-15 0L-18 -20L-9 -11L0 -25L9 -11L18 -20L15 0Z"); holes(c, o, () => { dot(c, -8, -4, 1.7); dot(c, 0, -5, 2.2); dot(c, 8, -4, 1.7); }); c.restore(); },
+  // a shadow puppet on its stick, waiting to be borrowed; just the stick if its owner still has it
+  peg(c, o, form) { fillP(c, "M-15 0H15L11 -7H-11Z"); line(c, 3, 0, -5, 0, form ? -30 : -46); if (!form) { line(c, 3, 0, -46, 9, -50, 9, -42); return; } const s = { carp: 0.92, moth: 1.05 }[form] || 0.86; c.save(); c.translate(0, form === "carp" ? -38 : form === "moth" ? -36 : -26); c.rotate(Math.sin(o.t * 1.7) * 0.05); c.scale(s, s); FORM[form](c, { ...o, k1: 1, glide: form === "umbrella", ground: form !== "moth", swim: form === "carp", t: form === "moth" ? 0.3 + (o.t % 60) * 0.06 : 0.3 }); c.restore(); },
   gate(c, o) { const w = o.w * 32, h = o.h * 32, k = o.k; c.save(); c.beginPath(); c.rect(-4, 0, w + 8, h); c.clip(); if (w > h * 1.4) { for (const s of [0, 1]) { c.save(); c.translate(s ? w * 0.5 + k * w * 0.5 : -k * w * 0.5, 0); c.fillRect(0, 6, w / 2, h - 12); holes(c, o, () => { for (let x = 14; x < w / 2 - 6; x += 22) { c.save(); c.translate(x, h / 2); c.rotate(0.785); c.fillRect(-4, -4, 8, 8); c.restore(); } }); c.restore(); } } else { c.translate(0, -h * k); c.lineWidth = 5; for (let x = 6; x <= w - 4; x += Math.max(12, (w - 12) / Math.max(1, Math.round(w / 18)))) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h - 8); c.stroke(); c.beginPath(); c.moveTo(x - 5, h - 12); c.lineTo(x, h); c.lineTo(x + 5, h - 12); c.fill(); } for (let y = 14; y < h - 10; y += 30) { c.fillRect(0, y, w, 5); holes(c, o, () => { c.fillStyle = "#d9a441"; dot(c, w / 2, y + 2.5, 2.2); }); } } c.restore(); },
 };
 // ───── the big ones ─────
