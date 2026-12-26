@@ -46,7 +46,7 @@ export class Game {
   // Swap what's in hand for something already remembered.
   remember(forget) {
     const f = this.loose; if (!f || !this.knots.size) return false; if (forget && !this.tied.includes(forget)) return false; if (!forget && this.tied.length >= this.knots.size) return false;
-    this.tied = this.tied.filter((x) => x !== forget); this.tied.push(f); this.loose = null; this.sfx("knot"); this.save(); return true;
+    this.tied = this.tied.filter((x) => x !== forget); this.tied.push(f); this.loose = null; if (forget && this.player.form === forget && !this.player.swim) setForm(this, this.player, f); this.sfx("knot"); this.save(); return true;
   }
   letGo() { // you have set foot in another room, and it wasn't tied to anything
     const f = this.loose, p = this.player; if (p.dash > 0) return; this.loose = null; if (p.form === f) setForm(this, p, "ink"); this.sfx("return"); this.burst("ink", p.x, p.y - 30, 14);
@@ -306,6 +306,7 @@ export class Game {
     if (p.x !== p.x) throw new Error("player position lost");
     this.leave(); if (this.room !== r) return;
     if (this.loose && this.looseRoom !== r.id && p.ground && !held) this.letGo();
+    if (!held && !p.swim && p.dash <= 0 && !this.gift && !this.owned.includes(p.form)) setForm(this, p, "ink"); // never wear what you no longer have
     if (!held) {
       for (const f of this.foes) stepFoe(this, f, dt);
       if (this.boss) this.boss.step(dt);
