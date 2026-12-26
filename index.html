@@ -20,7 +20,7 @@
   <div id="learn"><b></b><span></span></div>
   <div id="say" role="dialog" aria-live="assertive"><b></b><p></p><i aria-hidden="true"></i></div>
   <p id="stand"></p>
-  <nav id="bar"><button id="bMap" type="button" aria-label="Map and ledger">Map</button><button id="bPause" type="button" aria-label="Pause">Pause</button></nav>
+  <nav id="bar"><button id="bKnots" type="button" hidden>Knots</button><button id="bMap" type="button" aria-label="Map and ledger">Map</button><button id="bPause" type="button" aria-label="Pause">Pause</button></nav>
 
   <section id="title" class="screen">
     <h1><span>A Flame</span> <span>Has No</span> <span>Shadow</span></h1>
@@ -39,6 +39,9 @@
       <label for="oKind"><input id="oKind" type="checkbox"> Kind evening: nothing can hurt you</label>
     </div>
     <dl id="keys"></dl>
+  </section>
+  <section id="knots" class="screen" hidden role="dialog" aria-labelledby="kh" aria-describedby="kp">
+    <div id="cloth"><h2 id="kh"></h2><p id="kp"></p><div id="klist"></div><button id="kNo" type="button"></button></div>
   </section>
   <section id="map" class="screen sheet" hidden aria-labelledby="mh">
     <header><h2 id="mh">Tallow, so far</h2><button id="mClose" type="button">Close</button></header>

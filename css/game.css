@@ -56,6 +56,14 @@ h1, h2, h3, #place b, #learn b, #stand { font-family: "Grenze Gotisch", "Unifrak
 .opts input { accent-color: var(--glow); } .opts input[type=checkbox] { width: 22px; height: 22px; } .opts input[type=range] { width: 160px; }
 #keys { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 5px 22px; margin: 0; max-width: 760px; }
 #keys dt { font-weight: 600; color: var(--glow); } #keys dd { margin: 0; }
+#knots { align-items: center; justify-content: center; background: #0a0306b3; padding: 16px; overflow: auto; }
+#cloth { background: var(--paper); color: var(--ink); border-radius: 3px; padding: 26px 30px 28px; width: min(760px, 100%); text-align: center; margin: auto; }
+#cloth h2 { font-size: clamp(34px, 6vw, 50px); } #cloth p { margin: 8px auto 20px; max-width: 30em; font-size: 20px; line-height: 1.35; }
+#klist { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-bottom: 14px; }
+#klist button, #klist div { width: 126px; padding: 12px 8px; background: #14070c; color: var(--paper); font: 600 18px/1.15 "Grenze", serif; border-radius: 3px; } #klist div { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px #14070c40; }
+#klist canvas { display: block; width: 84px; height: 84px; margin: 0 auto 6px; }
+#klist button:hover, #klist button:focus-visible { background: var(--red); } #cloth button:focus-visible { outline-color: var(--red); }
+#kNo { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px #14070c; } #kNo:hover { background: var(--ink); color: var(--paper); }
 #map { gap: 12px; }
 #map header { display: flex; justify-content: space-between; align-items: center; } #map header button { background: var(--deep); }
 #chart { position: relative; flex: 1 1 auto; min-height: 240px; }

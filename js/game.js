@@ -4,11 +4,13 @@ import { EMPTY, SOLID, PLASTER, GATE, INK, PLAT, PAPER, CARD, CRUMB, PLUG } from
 import { Room } from "./room.js";
 import { ROOMS, byId, roomAt, REGIONS } from "./rooms.js";
 import { newPlayer, stepPlayer, setForm, setSize, box, FORMS, SIZES, ORDER, FLIGHT, free } from "./player.js";
-import { SAY, OWNERS, LOANS, SCENES, HINT } from "./story.js";
-import { makeFoe, stepFoe } from "./foes.js";
+import { SAY, OWNERS, LOANS, SCENES, HINT, KNOT } from "./story.js";
+import { makeFoe, stepFoe, guard } from "./foes.js";
 import { makeBoss } from "./bosses.js";
 
-export const SAVE = "flame.save.1";
+export const SAVE = "flame.save.2", MAXKNOTS = 5;
+const PAID = { moth: "ret1", scissors: "ret2", carp: "ret3", bell: "ret4", umbrella: "ret5", hare: "ret6" };
+export const REACH = 224; // how far away a shape can hang and still be borrowed
 const HOMEOFF = { x: -58, y: -104 };
 export class Game {
   constructor(ui, sound) {
@@ -16,24 +18,46 @@ export class Game {
     this.inp = blank(); this.view = { w: 1280, h: 720, zoom: 1.2 }; this.reset();
   }
   reset() {
-    this.flags = {}; this.broken = new Set(); this.sparks = new Set(); this.seen = new Set(); this.candles = new Set(); this.owned = ["ink"]; this.owed = [];
+    this.flags = {}; this.broken = new Set(); this.sparks = new Set(); this.seen = new Set(); this.candles = new Set(); this.owed = []; this.knots = new Set(); this.tied = []; this.loose = null; this.looseRoom = "";
     this.motes = 0; this.deaths = 0; this.played = 0; this.spot = { room: "F1", x: 6, y: 18 };
     this.hits = []; this.shots = []; this.parts = []; this.shake = 0; this.stop = 0; this.fade = 1; this.fadeTo = 0; this.script = null; this.safe = false; this.slow = 1; this.hintT = 0;
     this.wisp = { x: 0, y: 0, vx: 0, vy: 0, ox: HOMEOFF.x, oy: HOMEOFF.y, dim: 0, glow: 1, held: null, hide: false, trail: [] };
     this.player = newPlayer(6 * T, 18 * T); this.cam = { x: 0, y: 0 }; this.boss = null; this.dead = 0; this.gift = false; this.lastRegion = null; this.falseFlame = null; this.near = null; this.town = 0;
   }
   // --- saving ---
-  pack() { return { v: 1, flags: this.flags, broken: [...this.broken], sparks: [...this.sparks], seen: [...this.seen], candles: [...this.candles], owned: this.owned, owed: this.owed, spot: this.spot, deaths: this.deaths, played: Math.round(this.played), gift: this.gift }; }
+  pack() { return { v: 2, flags: this.flags, broken: [...this.broken], sparks: [...this.sparks], seen: [...this.seen], candles: [...this.candles], knots: [...this.knots], tied: this.tied, owed: this.owed, spot: this.spot, deaths: this.deaths, played: Math.round(this.played), gift: this.gift }; }
   save() { try { this.store?.setItem(SAVE, JSON.stringify(this.pack())); this.ui.saved?.(); } catch {} }
   peek() { try { return JSON.parse(this.store?.getItem(SAVE) || "null"); } catch { return null; } }
   load(d) {
-    this.reset(); this.flags = d.flags || {}; for (const k of ["broken", "sparks", "seen", "candles"]) this[k] = new Set(d[k] || []);
-    this.owned = d.owned || ["ink"]; this.owed = d.owed || []; this.spot = d.spot; this.deaths = d.deaths || 0; this.played = d.played || 0; this.gift = !!(d.gift || this.flags.gift); if (this.gift) this.owned = [...ORDER]; this.black = 0; this.lent = null; this.respawn();
+    this.reset(); this.flags = d.flags || {}; for (const k of ["broken", "sparks", "seen", "candles", "knots"]) this[k] = new Set(d[k] || []);
+    this.tied = (d.tied || []).filter((f) => FORMS[f]).slice(0, this.knots.size); this.owed = d.owed || []; this.spot = d.spot; this.deaths = d.deaths || 0; this.played = d.played || 0; this.gift = !!(d.gift || this.flags.gift); this.black = 0; this.lent = null; this.respawn();
   }
   begin() { this.reset(); this.mode = "play"; this.enter("F1", 6 * T, 18 * T); this.wisp.hide = true; this.flags.nowisp = true; }
-  get maxHp() { return 5 + Math.floor(this.sparks.size / 5); }
+  get maxHp() { return 4 + Math.floor(this.sparks.size / 5); }
+  // --- what the Shadow can be right now: itself, whatever is tied in a knot, and one thing in hand ---
+  get owned() { return this.gift ? ORDER : ["ink", ...this.tied, ...(this.loose ? [this.loose] : [])]; }
+  // A shape hangs on its peg once its owner has been met, until it has been given back.
+  hangs(form) { return !!FORMS[form].loan || (!!this.flags["had_" + form] && !(this.flags[PAID[form]] && !this.flags.end)); }
+  take(form) {
+    if (this.gift || form === "ink" || this.tied.includes(form)) return "kept";
+    if (this.tied.length < this.knots.size) { this.loose = null; this.tied.push(form); this.sfx("knot"); return "tied"; }
+    this.loose = form; this.looseRoom = this.room.id; return "loose";
+  }
+  // Swap what's in hand for something already remembered.
+  remember(forget) {
+    const f = this.loose; if (!f || !this.knots.size) return false; if (forget && !this.tied.includes(forget)) return false; if (!forget && this.tied.length >= this.knots.size) return false;
+    this.tied = this.tied.filter((x) => x !== forget); this.tied.push(f); this.loose = null; if (forget && this.player.form === forget && !this.player.swim) setForm(this, this.player, f); this.sfx("knot"); this.save(); return true;
+  }
+  letGo() { // you have set foot in another room, and it wasn't tied to anything
+    const f = this.loose, p = this.player; if (p.dash > 0) return; this.loose = null; if (p.form === f) setForm(this, p, "ink"); this.sfx("return"); this.burst("ink", p.x, p.y - 30, 14);
+    this.ui.toast?.(this.flags.lostOne ? `The ${FORMS[f].name} goes home.` : KNOT.lost(FORMS[f].name)); this.flags.lostOne = true;
+  }
+  gainKnot(q) {
+    this.knots.add(q.id); q.gone = true; const n = this.knots.size; this.sfx("great"); this.burst("spark", q.px, q.py - 26, 26); this.ui.learn?.(n === 1 ? "A knot" : "Another knot", n === 1 ? KNOT.first : KNOT.more(n));
+    if (this.loose) this.remember(null); this.save();
+  }
   respawn() {
-    this.player.hp = this.player.max = this.maxHp; this.mode = "play"; const s = this.spot; this.dead = 0; this.player.form = "ink"; this.player.stun = 0; this.player.inv = 1; this.player.vx = this.player.vy = 0;
+    this.player.hp = this.player.max = this.maxHp; this.mode = "play"; const s = this.spot; this.dead = 0; this.loose = null; this.player.form = "ink"; this.player.stun = 0; this.player.inv = 1; this.player.vx = this.player.vy = 0;
     this.wisp.dim = 0; this.wisp.hide = !!this.flags.nowisp; this.wisp.held = null; this.script = null; this.slow = 1; this.ui.hush?.(); this.player.size = this.player.want = 1; this.player.w = 26; this.player.h = 48;
     this.enter(s.room, (s.x + 0.5) * T, s.y * T - 0.01, true);
   }
@@ -42,11 +66,10 @@ export class Game {
     const p = this.player, r = (this.room = new Room(byId[id], this.broken, this.flags));
     this.seen.add(id); this.hits = []; this.shots = []; this.parts = []; this.boss = null; this.falseFlame = null; this.ui.boss?.(null); this.sound.mood?.(null); this.rising = null;
     p.x = x; p.y = y; p.sx = x; p.sy = y; p.mover = null; p.swim = false; p.fallFrom = y; p.glide = p.fly = false;
-    if (FORMS[p.form].loan) p.form = "ink";
     if (fresh || !free(this, p, p.x, p.y, p.w, p.h)) this.unstick(p);
     this.foes = r.foes.filter((f) => !(this.flags["boss_" + r.id])).map((f, i) => makeFoe(f, i));
     if (r.id === "I2" && !this.flags.carp) this.foes = this.foes.filter((f) => f.kind !== "nib");
-    for (const q of r.props) this.initProp(q);
+    r.props = r.props.filter((q) => !q.when || this.flags[q.when]); for (const q of r.props) this.initProp(q);
     r.tickMovers(this.time); r.tickMovers(this.time);
     this.wisp.x = p.x + this.wisp.ox; this.wisp.y = p.y - p.h / 2 + this.wisp.oy; this.wisp.trail = []; this.shineRoom(1, true); this.snapCam();
     this.fade = 1; this.fadeTo = 0;
@@ -138,7 +161,8 @@ export class Game {
     if (q.type === "sconce") q.lit = !!f[q.set];
     if (q.type === "spark") q.gone = this.sparks.has(q.id);
     if (q.type === "gate") { if (q.need === "six") q.open = !!f[q.flag]; if (q.arena) q.open = true; q.k = q.open ? 1 : 0; this.room.fill(q.open ? (q.ink ? INK : EMPTY) : GATE, q.x, q.y, q.w, q.h); }
-    if (q.type === "owner") q.gone = this.owned.includes(q.who) || this.owed.includes(q.who) || !!f["had_" + q.who];
+    if (q.type === "owner") q.gone = this.owed.includes(q.who) || !!f["had_" + q.who];
+    if (q.type === "knot") q.gone = this.knots.has(q.id);
     if (q.type === "return") { q.done = !!f[q.flag]; q.lit = q.done; }
     if (q.type === "thread" && f[q.id]) { q.cut = q.down = true; q.by = q.ly * T; this.room.fill(14, q.x, q.ly, q.bw, q.bh); }
     if (q.type === "rising" && !f[q.flag]) q.on = false;
@@ -153,6 +177,8 @@ export class Game {
     const p = this.player, w = this.wisp, i = this.inp, r = this.room; this.near = null; let hint = "";
     if (this.flags.nowisp && (r.id !== "F1" || p.x > 15 * T)) this.meetWisp(); // however fast you run, the flame finds you
     const ax = this.cam.x + i.aim.x / this.view.zoom, ay = this.cam.y + i.aim.y / this.view.zoom, wd = (q, up = 26, reach) => (w.hide || w.dim > 0 ? 9999 : Math.min(dist(w.x, w.y, q.px, q.py - up), reach && i.borrowP && i.aim.t > 0 ? dist(ax, ay, q.px, q.py - up) : 9999)), pd = (q) => Math.hypot(p.x - q.px, (p.y - q.py) * 1.1);
+    // several shapes can hang side by side: the flame picks the nearest
+    let peg = null, pegD = 105; for (const q of r.props) if (q.type === "loan") { q.live = this.hangs(q.form) && !(q.after && !r.props.find((o) => o.type === "owner" && o.who === q.form)?.gone); const d = q.live && pd(q) < REACH ? wd(q, 18, true) : 9999; if (d < pegD) { pegD = d; peg = q; } }
     for (const q of r.props) {
       q.t += dt;
       if (q.type === "candle") {
@@ -168,7 +194,7 @@ export class Game {
         if (!q.lit && wd(q, 0) < 46) { q.lit = true; this.sfx("candle"); this.burst("spark", q.px, q.py, 12); if (r.props.filter((o) => o.set === q.set).every((o) => o.lit)) { this.flag(q.set); this.ui.toast?.("Something gives way below."); } }
       } else if (q.type === "gate") {
         q.k = clamp((q.k ?? 0) + (q.open ? 2.2 : -5) * dt, 0, 1);
-        if (q.need === "six" && !q.open && pd(q) < 260 && ORDER.slice(1).every((f) => this.owned.includes(f))) { this.flag(q.flag); this.ui.toast?.(SCENES.door[0]); this.sfx("great"); }
+        if (q.need === "six" && !q.open && pd(q) < 260 && ORDER.slice(1).every((f) => this.owed.includes(f))) { this.flag(q.flag); this.ui.toast?.(SCENES.door[0]); this.sfx("great"); }
       } else if (q.type === "plate") {
         const on = p.ground && Math.abs(p.y - q.py) < 8 && p.x > q.x * T - 6 && p.x < (q.x + q.w) * T + 6; q.press = damp(q.press || 0, q.down ? 1 : on ? 0.35 : 0, 12, dt);
         if (on && !q.down) { if (FORMS[p.form].weight[p.size] >= q.need) { q.down = true; this.sfx("plate"); this.bump(6); this.flag(q.flag); } else if (p.act <= 0) hint = hint || HINT.heavy; }
@@ -178,10 +204,13 @@ export class Game {
         if (q.after && !this.flags["boss_" + r.id]) continue;
         if (pd(q) < 230) { const on = wd(q, 60, true) < 150; q.show = damp(q.show || 0, on ? 1 : 0.35, 5, dt); if (on || pd(q) < 110) { this.near = q; hint = HINT.borrow; if (i.borrowP) { i.borrowP = i.actP = false; this.borrow(q); } } } else q.show = damp(q.show || 0, 0, 5, dt);
       } else if (q.type === "loan") {
-        const on = wd(q, 18, true) < 105 && pd(q) < 330; q.show = damp(q.show || 0, on ? 1 : 0, 6, dt);
-        if (on && p.form !== q.form) { this.near = q; hint = HINT.borrow; if (i.borrowP) { i.borrowP = i.actP = false; if (setForm(this, p, q.form)) { this.sfx("borrow"); this.ui.learn?.(LOANS[q.form].name, LOANS[q.form].learn); this.flags.loaned = true; } } }
+        const on = q === peg; q.show = damp(q.show || 0, on ? 1 : 0, 6, dt);
+        if (on && p.form !== q.form) { this.near = q; hint = HINT.borrow; if (i.borrowP) { i.borrowP = i.actP = false; this.unhook(q.form); } }
+      } else if (q.type === "knot" && !q.gone) {
+        q.live = !q.after || !!this.flags["boss_" + r.id] || !!this.flags[q.after]; if (q.live && Math.abs(p.x - q.px) < p.w / 2 + 22 && p.y > q.py - 50 && p.y - p.h < q.py + 6 && !this.boss?.live) this.gainKnot(q);
       } else if (q.type === "return" && !q.done) {
-        if (pd(q) < 130) { this.near = q; hint = HINT.giveback; if (i.borrowP || i.upP) { i.borrowP = i.actP = i.upP = false; this.giveBack(q); } }
+        if (pd(q) < 130 && p.form !== q.who) hint = hint || HINT.wear(FORMS[q.who].name);
+        else if (pd(q) < 130) { this.near = q; hint = HINT.giveback; if (i.borrowP || i.upP) { i.borrowP = i.actP = i.upP = false; this.giveBack(q); } }
       } else if (q.type === "prompter") {
         if (pd(q) < 105 && !this.script && !this.boss?.live && !this.dead) {
           if (q.wait <= 0 && q.n < SAY[q.say].length) { this.ui.whisper?.(SAY[q.say][q.n]); q.wait = 2.2 + SAY[q.say][q.n].length * 0.045; q.n++; if (q.say === "wake" && q.n === 3) this.meetWisp(); this.sfx("whisper"); }
@@ -194,7 +223,7 @@ export class Game {
       } else if (q.type === "boss" && !q.gone && !this.flags["boss_" + r.id] && !this.boss) {
         if (p.x > q.x0 * T && p.x < q.x1 * T && p.y > (q.y0 || 0) * T && !this.script && !this.dead && (q.kind !== "snuffer" || r.props.every((o) => o.type !== "return" || o.done))) this.startBoss(q);
       } else if (q.type === "rising" && !this.flags[q.flag]) {
-        if (!q.on && p.y < 84.5 * T && this.owned.includes("bell")) { q.on = true; q.level = (q.y + 1) * T; q.go = 0; this.sound.mood?.("chase"); this.cut(function* (g) { yield* g.talk(SCENES.rising); }); }
+        if (!q.on && p.y < 84.5 * T && this.flags.had_bell) { q.on = true; q.level = (q.y + 1) * T; q.go = 0; this.sound.mood?.("chase"); this.cut(function* (g) { yield* g.talk(SCENES.rising); }); }
         if (q.on && !this.script) {
           q.go += dt; const gap = q.level - p.y; q.level -= (q.go < 1.2 ? 30 : clamp(64 + (gap - 260) * 0.16, 52, 210)) * dt; this.bump(1.4);
           if (p.y > q.level + 14 && !this.dead) { p.inv = 0; p.hp = 0; this.die(); }
@@ -206,21 +235,25 @@ export class Game {
     if (this.wisp.dim > 0 && !hint) hint = "The flame is guttering";
     this.ui.hint?.(hint);
   }
+  unhook(form) {
+    const p = this.player; if (!setForm(this, p, form)) return; const how = this.take(form), first = !this.flags["wore_" + form]; this.sfx("borrow"); this.flags["wore_" + form] = true;
+    if (first && LOANS[form]) this.ui.learn?.(LOANS[form].name, LOANS[form].learn); else if (how === "loose" && this.knots.size && !this.flags.askedKnot) { this.flags.askedKnot = true; this.ui.whisper?.(KNOT.full); }
+  }
   unstickIf(p) { if (!free(this, p, p.x, p.y, p.w, p.h)) this.unstick(p); }
   meetWisp() { if (!this.flags.nowisp) return; delete this.flags.nowisp; const w = this.wisp, p = this.player; w.hide = false; w.x = p.x + 420; w.y = p.y - 330; this.sfx("candle"); this.burst("spark", w.x, w.y, 20); }
   borrow(q) {
     const O = OWNERS[q.who], g = this, p = this.player;
     this.cut(function* () {
       q.taking = true; g.wisp.held = { x: q.px, y: q.py - 66 }; g.sfx("borrow"); g.sound.duck?.(1); p.face = q.px > p.x ? 1 : -1; yield 1.5;
-      g.owned.push(q.who); g.owed.push(q.who); g.owned.sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b)); p.form = "ink"; setForm(g, p, q.who); g.burst("ink", p.x, p.y - 30, 30); g.sfx("great"); yield 0.7; q.rise = 0.001;
+      g.owed.push(q.who); g.flags["had_" + q.who] = true; const how = g.take(q.who); p.form = "ink"; setForm(g, p, q.who); g.burst("ink", p.x, p.y - 30, 30); g.sfx("great"); yield 0.7; q.rise = 0.001;
       for (const l of O.take) { g.ui.say?.("", l); yield () => g.ui.done?.() !== false; }
-      g.ui.hush?.(); g.ui.owe?.(O.ledger); g.wisp.held = null; q.gone = true; g.flag(q.who); g.flags["had_" + q.who] = true; g.ui.learn?.(FORMS[q.who].name, O.learn, ORDER.indexOf(q.who)); g.save();
+      g.ui.hush?.(); g.ui.owe?.(O.ledger); g.wisp.held = null; q.gone = true; g.flag(q.who); g.flags["had_" + q.who] = true; g.flags["wore_" + q.who] = true; g.ui.learn?.(FORMS[q.who].name, O.learn, how === "loose" ? 0 : g.owned.indexOf(q.who)); g.save(); if (how === "loose" && g.knots.size) g.ui.knots?.(q.who);
     });
   }
   giveBack(q) {
     const O = OWNERS[q.who], g = this, p = this.player;
     this.cut(function* () {
-      yield* g.talk(O.back); g.wisp.held = { x: q.px + 34, y: q.py - 50 }; yield 0.7; if (p.form === q.who) setForm(g, p, "ink"); g.owned = g.owned.filter((f) => f !== q.who); g.owed = g.owed.filter((f) => f !== q.who); g.flags["had_" + q.who] = true;
+      yield* g.talk(O.back); g.wisp.held = { x: q.px + 34, y: q.py - 50 }; yield 0.7; if (p.form === q.who) setForm(g, p, "ink"); g.tied = g.tied.filter((f) => f !== q.who); if (g.loose === q.who) g.loose = null; g.owed = g.owed.filter((f) => f !== q.who); g.flags["had_" + q.who] = true;
       g.burst("ink", p.x, p.y - 30, 26); g.sfx("return"); q.done = q.lit = true; g.burst("spark", q.px + 34, q.py - 50, 20); g.ui.owe?.(`${O.who} has ${O.thing} back.`, true); g.ui.forms?.(); yield 0.8; g.wisp.held = null; g.flag(q.flag); g.spot = { room: g.room.id, x: q.x, y: q.y }; g.save();
       p.max = g.maxHp; p.hp = p.max;
     });
@@ -252,7 +285,7 @@ export class Game {
   update(real) {
     if (this.mode !== "play") return;
     let left = Math.min(real, 0.05);
-    while (left > 1e-4) { const dt = Math.min(left, 1 / 60); left -= dt; this.tick(dt * this.slow); const i = this.inp; i.jumpP = i.actP = i.slipP = i.upP = i.borrowP = false; if (this.mode !== "play") break; }
+    while (left > 1e-4) { const dt = Math.min(left, 1 / 60); left -= dt; this.tick(dt * this.slow); const i = this.inp; i.jumpP = i.actP = i.slipP = i.upP = i.borrowP = i.knotP = false; if (this.mode !== "play") break; }
   }
   tick(dt) {
     const p = this.player, i = this.inp; this.time += dt; this.played += dt;
@@ -263,7 +296,8 @@ export class Game {
     this.runScript(dt);
     const r = this.room, locked = !!this.script; r.tickMovers(this.time); if (r.echo > 0) r.echo -= dt;
     this.stepWisp(dt); this.shineRoom(dt);
-    if (i.pick != null && !locked) { const f = i.pick; if (this.owned.includes(f)) setForm(this, p, p.form === f ? "ink" : f); } i.pick = null;
+    if (i.pick != null && !locked) { const f = typeof i.pick === "number" ? this.owned[i.pick] : i.pick; if (f && this.owned.includes(f)) setForm(this, p, p.form === f ? "ink" : f); } i.pick = null;
+    if (i.knotP) { i.knotP = false; if (!locked && !this.gift) this.ui.knots?.(this.loose); }
     if (i.cycle && !locked) { const n = this.owned.length, at = Math.max(0, this.owned.indexOf(p.form)); if (n > 1) setForm(this, p, this.owned[(at + i.cycle + n) % n]); } i.cycle = 0;
     if (!locked) this.stepProps(dt); else { this.ui.hint?.(""); for (const q of r.props) { q.t += dt; if (q.rise) q.rise += dt; if (q.type === "gate") q.k = clamp((q.k ?? 0) + (q.open ? 2.2 : -5) * dt, 0, 1); } }
     if (this.script && !locked) return; // a scene has just begun
@@ -271,6 +305,8 @@ export class Game {
     stepPlayer(this, p, held ? QUIET : i, dt);
     if (p.x !== p.x) throw new Error("player position lost");
     this.leave(); if (this.room !== r) return;
+    if (this.loose && this.looseRoom !== r.id && p.ground && !held) this.letGo();
+    if (!held && !p.swim && p.dash <= 0 && !this.gift && !this.owned.includes(p.form)) setForm(this, p, "ink"); // never wear what you no longer have
     if (!held) {
       for (const f of this.foes) stepFoe(this, f, dt);
       if (this.boss) this.boss.step(dt);
@@ -292,8 +328,9 @@ export class Game {
     this.hits = this.hits.filter((h) => h.ttl > 0);
   }
   hitFoe(f, h) {
-    const p = this.player; if (h.kind === "dust") { f.sleep = 3; f.vx *= 0.2; if (!h.dmg) return; } if (h.kind === "ring") f.stun = Math.max(f.stun, 2);
-    const dmg = h.dmg * [2, 1, 0.6][f.size]; f.hp -= dmg; f.flash = 0.14; f.stun = Math.max(f.stun, 0.12); const dir = Math.sign(f.x - p.x) || p.face; if (!f.fixed) { f.vx = dir * h.kb * [1.4, 1, 0.45][f.size]; if (!f.fly) f.vy = Math.min(f.vy, -110); }
+    const p = this.player; if (h.kind === "dust") { f.sleep = 3; f.vx *= 0.2; if (!h.dmg) return; } const g0 = guard(f, h, p); if (h.kind === "ring") f.stun = Math.max(f.stun, 2);
+    if (!g0) { if (!h.dmg) return; this.sfx("parry"); this.bump(3); this.burst("spark", (f.x + p.x) / 2, f.y - f.h * 0.6, 4); if (p.ground) p.vx = -Math.sign(f.x - p.x) * 260; if (h.kind === "stomp" && f.kind !== "tack") p.vy = -480; const k = "tink_" + f.kind; if (!this.flags[k] && KNOT.armour[f.kind]) { this.flags[k] = true; this.ui.whisper?.(KNOT.armour[f.kind]); } return; }
+    const dmg = h.dmg * g0 * [2, 1, 0.6][f.size]; f.hp -= dmg; f.flash = 0.14; f.stun = Math.max(f.stun, 0.12); const dir = Math.sign(f.x - p.x) || p.face; if (!f.fixed) { f.vx = dir * h.kb * [1.4, 1, 0.45][f.size]; if (!f.fly) f.vy = Math.min(f.vy, -110); }
     if (h.kind === "stomp" || (h.kind === "lash" && p.actDir === "down")) { p.vy = -600; p.slipAir = p.dashAir = false; p.jumped = false; }
     if (h.kind === "cut") { p.dashAir = false; p.actCd = Math.min(p.actCd, 0.12); }
     this.stop = Math.max(this.stop, dmg ? 0.045 : 0.02); this.bump(2 + dmg); this.sfx(dmg ? "hit" : "tap"); this.burst("scrapink", f.x, f.y - f.h / 2, 4 + dmg * 2);
@@ -314,7 +351,7 @@ export class Game {
     const w = this.wisp;
     for (const q of this.parts) {
       q.t += dt; if (q.kind === "ring") continue;
-      if (q.kind === "mote") { const d = dist(q.x, q.y, w.x, w.y); if (q.t > 0.4) { q.vx = damp(q.vx, ((w.x - q.x) / d) * 620, 5, dt); q.vy = damp(q.vy, ((w.y - q.y) / d) * 620, 5, dt); if (d < 24) { q.t = 99; this.motes++; this.sfx("mote"); if (this.motes >= 7) { this.motes = 0; if (this.player.hp < this.player.max && !this.dead) { this.heal(1); this.sfx("rest"); this.burst("spark", w.x, w.y, 8); } } } } else q.vy += 500 * dt; }
+      if (q.kind === "mote") { const d = dist(q.x, q.y, w.x, w.y); if (q.t > 0.4) { q.vx = damp(q.vx, ((w.x - q.x) / d) * 620, 5, dt); q.vy = damp(q.vy, ((w.y - q.y) / d) * 620, 5, dt); if (d < 24) { q.t = 99; this.motes++; this.sfx("mote"); if (this.motes >= 9) { this.motes = 0; if (this.player.hp < this.player.max && !this.dead) { this.heal(1); this.sfx("rest"); this.burst("spark", w.x, w.y, 8); } } } } else q.vy += 500 * dt; }
       else if (q.kind === "steam" || q.kind === "smoke") { q.vy -= 160 * dt; q.vx *= 1 - 2 * dt; }
       else if (q.kind === "pollen" || q.kind === "spark") { q.vx *= 1 - 2.5 * dt; q.vy = q.vy * (1 - 2.5 * dt) + 26 * dt; }
       else if (q.kind === "scrap" || q.kind === "scrapink") { q.vy += 520 * dt; q.vx *= 1 - 1.6 * dt; q.a += dt * 5; if (q.vy > 120) q.vy = 120; }
@@ -334,6 +371,6 @@ export class Game {
   travel(id) { const [room, , x, y] = id.split("."); this.spot = { room, x: +x, y: +y }; this.sfx("borrow"); this.respawn(); this.save(); }
 }
 export const SPARKS = ROOMS.reduce((n, d) => n + new Room(d).props.filter((q) => q.type === "spark").length, 0);
-export function blank() { return { x: 0, y: 0, jump: false, jumpP: false, act: false, actP: false, slipP: false, upP: false, borrowP: false, pick: null, cycle: 0, aim: { x: 0, y: 0, t: 0 }, lean: { x: 0, y: 0 } }; }
+export function blank() { return { x: 0, y: 0, jump: false, jumpP: false, act: false, actP: false, slipP: false, upP: false, borrowP: false, knotP: false, pick: null, cycle: 0, aim: { x: 0, y: 0, t: 0 }, lean: { x: 0, y: 0 } }; }
 const QUIET = Object.freeze(blank());
 export { ROOMS, byId };

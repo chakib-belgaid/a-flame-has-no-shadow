@@ -1,14 +1,14 @@
 // Five things that would rather keep what isn't theirs.
 import { T, clamp, damp, lerp, dist, approach } from "./util.js";
 import { SOLID } from "./tiles.js";
-import { move, free, ORDER, setForm } from "./player.js";
-import { SCENES } from "./story.js";
+import { move, free, FORMS } from "./player.js";
+import { SCENES, KNOT } from "./story.js";
 import { makeFoe } from "./foes.js";
 
 const K = [0.72, 1, 1.28], HURT = [1.6, 1, 0.75];
 class Boss {
   constructor(g, q, hp, name) {
-    Object.assign(this, { g, q, kind: q.kind, hp, max: hp, name, live: true, x: q.x * T, y: q.y * T, floor: q.y * T, L: q.x0 * T, R: q.x1 * T, h: 0, vx: 0, vy: 0, face: -1, st: "in", stT: 1.3, t: 0, flash: 0, size: 1, k: 1, n: 0, last: "" });
+    Object.assign(this, { g, q, kind: q.kind, hp, max: hp, name, live: true, x: q.x * T, y: q.y * T, floor: q.y * T, L: q.x0 * T, R: q.x1 * T, h: 0, wits: 0, learnt: [], with: "", count: 0, vx: 0, vy: 0, face: -1, st: "in", stT: 1.3, t: 0, flash: 0, size: 1, k: 1, n: 0, last: "" });
     g.ui.boss?.(name, 1);
   }
   get rage() { return this.hp < this.max * 0.5; }
@@ -17,8 +17,14 @@ class Boss {
   step(dt) { this.t += dt; this.stT -= dt; if (this.flash > 0) this.flash -= dt; this.size = this.g.tier({ x: this.x, y: this.y, h: 0, size: this.size }); this.k = damp(this.k, K[this.size], 6, dt); if (this.live) this.think(dt, this.g.player); }
   zones() { return [{ x: this.x, y: this.y, r: 60 * this.k }]; }
   touch(x, y, r, dmg = 1) { const p = this.g.player, cx = clamp(x, p.x - p.w / 2, p.x + p.w / 2), cy = clamp(y, p.y - p.h, p.y); return dist(x, y, cx, cy) < r && (p.shield > 0 ? (this.g.sfx("parry"), false) : this.g.hurt(dmg, x)); }
+  // Some of them pay attention. Three blows with one shape and they've learned it, until you teach them another.
+  knows(h) {
+    if (!this.wits) return false; const g = this.g, p = g.player, f = h.kind === "shot" ? "umbrella" : p.form; if (!h.dmg) return false;
+    if (this.learnt.includes(f)) { g.sfx("parry"); g.bump(3); if (p.ground) p.vx = (p.x < this.x ? -1 : 1) * 320; if (!this.said || this.t - this.said > 6) { this.said = this.t; g.ui.whisper?.(KNOT.learnt(this.name, FORMS[f].name)); } return true; }
+    this.count = this.with === f ? this.count + 1 : 1; this.with = f; if (this.count >= 3) { this.learnt.push(f); if (this.learnt.length > this.wits) this.learnt.shift(); this.count = 0; this.with = ""; g.sfx("no"); if (!g.flags.sawLearn) { g.flags.sawLearn = true; this.said = this.t; g.ui.whisper?.(KNOT.learnt(this.name, FORMS[f].name)); } } return false;
+  }
   hit(h) {
-    const g = this.g, p = g.player; if (!this.live) return; const dmg = h.dmg * HURT[this.size] * (this.soft?.() || 1); if (!dmg) { g.sfx("tap"); return; }
+    const g = this.g, p = g.player; if (!this.live || this.knows(h)) return; const dmg = h.dmg * HURT[this.size] * (this.soft?.(h) || 1); if (!dmg) { g.sfx("tap"); return; }
     this.hp -= dmg; this.flash = 0.13; g.stop = Math.max(g.stop, 0.05); g.bump(3 + dmg); g.sfx("hit"); g.burst("scrapink", h.x ?? this.x, h.y ?? this.y, 6);
     if (h.kind === "stomp" || (h.kind === "lash" && p.actDir === "down")) { p.vy = -620; p.slipAir = p.dashAir = false; p.jumped = false; } if (h.kind === "cut") p.dashAir = false;
     if (h.kind === "lash" && p.ground) p.vx -= p.face * 120;
@@ -29,8 +35,8 @@ class Boss {
 }
 
 class Wolf extends Boss {
-  constructor(g, q) { super(g, q, 26, "Two Hands Pretending"); this.y = this.floor - 240; this.jaw = 0; }
-  soft() { return this.st === "stuck" ? 1.5 : 1; }
+  constructor(g, q) { super(g, q, 24, "Two Hands Pretending"); this.y = this.floor - 240; this.jaw = 0; }
+  soft() { return this.st === "stuck" ? 1.5 : 0.7; }
   zones() { return [{ x: this.x, y: this.y, r: 58 * this.k }, { x: this.x + this.face * 48 * this.k, y: this.y + 12 * this.k, r: 34 * this.k }]; }
   think(dt, p) {
     const g = this.g, low = this.floor - 58 * this.k, fast = this.rage ? 1.25 : 1;
@@ -47,8 +53,9 @@ class Wolf extends Boss {
   }
 }
 class Cock extends Boss {
-  constructor(g, q) { super(g, q, 36, "The Weathercock"); this.y = this.floor - 380; this.spin = 0; }
-  soft() { return this.st === "stuck" ? 1.5 : 1; }
+  constructor(g, q) { super(g, q, 54, "The Weathercock"); this.y = this.floor - 380; this.spin = 0; this.sat = 0; }
+  hit(h) { super.hit(h); if (this.live && h.kind === "stomp" && this.st !== "stuck" && this.st !== "dive" && ++this.sat >= 2) { this.sat = 0; this.calm(); this.go("aimD", 0.34); this.g.sfx("crow"); } } // it won't be sat on
+  soft(h) { return this.st === "stuck" ? 1.4 : h.kind === "stomp" ? 1.4 : h.kind === "shot" ? 0.6 : 0.34; } // iron: land on it, or give it its own needles back
   zones() { return [{ x: this.x, y: this.y, r: 50 * this.k }]; }
   calm() { if (this.wind) { this.g.room.winds = this.g.room.winds.filter((w) => w !== this.wind); this.wind = null; } }
   end() { this.calm(); super.end(); }
@@ -58,7 +65,7 @@ class Cock extends Boss {
     this.spin = damp(this.spin, this.st === "gust" || this.st === "whirl" ? 14 : 0, 4, dt);
     if (this.st === "in") { hover(mid, this.floor - 270); if (this.stT <= 0) { g.sfx("crow"); this.go("idle", 0.8); } }
     else if (this.st === "idle") { hover(clamp(p.x - this.face * 230, this.L, this.R), this.floor - 250); if (this.stT <= 0) { const a = this.pick(this.rage ? ["volley", "aimD", "gust", "aimW"] : ["volley", "aimD", "gust"]); this.go(a, { volley: 1.5, aimD: 0.65 / fast, gust: 2.9, aimW: 0.7 }[a]); if (a === "gust") { this.gd = p.x > mid ? -1 : 1; this.wind = { x: 0, y: 0, w: 4000, h: 4000, power: 0.62, dir: this.gd }; g.room.winds.push(this.wind); g.sfx("wind"); } else g.sfx("crow"); } }
-    else if (this.st === "volley") { hover(this.x, this.floor - 260); if (this.n < (this.rage ? 3 : 2) && this.stT < 1.15 - this.n * 0.4) { this.n++; const a0 = Math.atan2(p.y - 24 - this.y, p.x - this.x); for (const o of [-0.2, 0, 0.2]) g.shoot({ x: this.x, y: this.y, vx: Math.cos(a0 + o) * 370, vy: Math.sin(a0 + o) * 370, kind: "needle", r: 9 }); g.sfx("spit"); } if (this.stT <= 0) this.go("idle", 0.7 / fast); }
+    else if (this.st === "volley") { hover(this.x, this.floor - 260); if (this.n < (this.rage ? 3 : 2) && this.stT < 1.15 - this.n * 0.4) { this.n++; const a0 = Math.atan2(p.y - 24 - this.y, p.x - this.x); for (const o of this.rage ? [-0.4, -0.2, 0, 0.2, 0.4] : [-0.2, 0, 0.2]) g.shoot({ x: this.x, y: this.y, vx: Math.cos(a0 + o) * 370, vy: Math.sin(a0 + o) * 370, kind: "needle", r: 9 }); g.sfx("spit"); } if (this.stT <= 0) this.go("idle", 0.7 / fast); }
     else if (this.st === "gust") { hover(this.gd < 0 ? this.R : this.L, this.floor - 210, 4); if (this.stT < 2.4 - this.n * (this.rage ? 0.42 : 0.56) && this.n < 5) { this.n++; g.shoot({ x: this.gd < 0 ? this.R + 60 : this.L - 60, y: this.floor - (this.n % 2 ? 22 : 96), vx: this.gd * 430, vy: 0, kind: "needle", r: 9, ghost: true, life: 4 }); g.sfx("spit"); } if (this.stT <= 0) { this.calm(); this.go("idle", 0.6); } }
     else if (this.st === "aimD") { hover(this.x, this.floor - 330, 5); if (this.stT <= 0) { const a = Math.atan2(this.floor - 30 - this.y, clamp(p.x, this.L, this.R) - this.x); this.vx = Math.cos(a) * 900; this.vy = Math.sin(a) * 900; this.go("dive", 1); g.sfx("slip"); } }
     else if (this.st === "dive") { this.x += this.vx * dt; this.y += this.vy * dt; this.touch(this.x, this.y, 40 * this.k); if (this.y > this.floor - 40) { this.y = this.floor - 40; this.go("stuck", this.rage ? 0.95 : 1.25); g.bump(9); g.sfx("quake"); g.burst("dust", this.x, this.floor, 14); } }
@@ -68,8 +75,8 @@ class Cock extends Boss {
   }
 }
 class Angler extends Boss {
-  constructor(g, q) { super(g, q, 44, "The False Flame"); this.x = 8 * T; this.y = 14 * T; this.lure = 0; this.a = 0; }
-  soft() { return this.st === "stuck" ? 1.6 : 1; }
+  constructor(g, q) { super(g, q, 38, "The False Flame"); this.x = 8 * T; this.y = 14 * T; this.lure = 0; this.a = 0; }
+  soft() { return this.st === "stuck" ? 1.6 : 0.8; }
   zones() { return [{ x: this.x, y: this.y, r: 56 * this.k }, { x: this.x - this.face * 60 * this.k, y: this.y, r: 34 * this.k }]; }
   end() { this.g.falseFlame = null; super.end(); }
   think(dt, p) {
@@ -86,7 +93,7 @@ class Angler extends Boss {
 }
 const PK = [{ w: 18, h: 30 }, { w: 26, h: 48 }, { w: 44, h: 82 }];
 class Pattern extends Boss {
-  constructor(g, q) { super(g, q, 36, "The Pattern"); this.w = 26; this.h = 48; this.form = "ink"; this.drop = 0; this.y = this.floor - 1; this.run = 0; this.face = -1; this.act = 0; }
+  constructor(g, q) { super(g, q, 52, "The Pattern"); this.wits = 1; this.w = 26; this.h = 48; this.form = "ink"; this.drop = 0; this.y = this.floor - 1; this.run = 0; this.face = -1; this.act = 0; }
   zones() { return [{ x: this.x, y: this.y - this.h / 2, r: this.h * 0.52 }]; }
   step(dt) { this.t += dt; this.stT -= dt; if (this.act > 0) this.act -= dt; if (this.flash > 0) this.flash -= dt; const s = this.g.tier(this); if (s !== this.size && free(this.g, { form: "x" }, this.x, this.y, PK[s].w, PK[s].h)) { this.size = s; this.w = PK[s].w; this.h = PK[s].h; } this.k = damp(this.k, [0.6, 1, 1.7][this.size], 9, dt); if (this.live) this.think(dt, this.g.player); }
   hit(h) { const g = this.g, p = g.player; if (this.st === "umbrella" && this.stT > 0.1) { g.sfx("parry"); g.stop = 0.06; this.st = "idle"; this.stT = 0.9; p.inv = 0; g.hurt(1, this.x); return; } super.hit(h); }
@@ -104,9 +111,9 @@ class Pattern extends Boss {
   }
 }
 class Snuffer extends Boss {
-  constructor(g, q) { super(g, q, g.gift ? 80 : 24, "The Snuffer"); this.x = this.R - 60; this.y = this.floor; this.two = g.gift; this.pole = 0; this.hat = null; this.pil = []; this.fadeK = 1; }
+  constructor(g, q) { super(g, q, g.gift ? 80 : 24, "The Snuffer"); this.wits = g.gift ? 2 : 0; this.x = this.R - 60; this.y = this.floor; this.two = g.gift; this.pole = 0; this.hat = null; this.pil = []; this.fadeK = 1; }
   zones() { return [{ x: this.x, y: this.y - 60 * this.k, r: 34 * this.k }, { x: this.x, y: this.y - 120 * this.k, r: 30 * this.k }]; }
-  soft() { return this.hat ? 1.4 : 1; }
+  soft() { return this.st === "reel" ? 1.7 : this.hat ? 1.3 : 1; }
   think(dt, p) {
     const g = this.g, fast = this.two ? (this.rage ? 1.4 : 1.2) : 1, W = g.wisp; const face = () => (this.face = Math.sign(p.x - this.x) || 1);
     this.pole = damp(this.pole, this.st === "sweep" ? 1 : this.st === "aimS" ? -0.5 : 0, this.st === "sweep" ? 16 : 7, dt); this.fadeK = damp(this.fadeK, this.st === "gone" ? 0 : 1, 9, dt);
@@ -127,8 +134,8 @@ class Snuffer extends Boss {
     if (!this.two) { this.hp = 1; g.cut(function* () {
       g.ui.boss?.(null); g.sound.mood?.("hush"); yield 0.5; yield* g.talk(SCENES.capped); g.wisp.held = { x: p.x, y: p.y - 60 }; b.hat = { x: p.x, y: p.y - 320, st: 9, t: 0 }; for (let i = 0; i < 26; i++) { b.hat.y += 10; yield 0.016; } g.sfx("quake"); g.black = 1; g.blackK = 1; g.wisp.hide = true; g.lent = 0; yield 1.4;
       for (const l of SCENES.dark) if (l) { g.ui.say?.("", l); yield () => g.ui.done?.() !== false; } g.ui.hush?.(); yield 0.8; g.sound.mood?.("gift"); g.gift = true; g.flags.gift = true;
-      for (let i = 0; i < 6; i++) { g.lent = i + 1; g.sfx("candle"); yield* g.talk([SCENES.gifts[i]]); const f = ["moth", "scissors", "carp", "bell", "umbrella", "hare"][i]; if (!g.owned.includes(f)) g.owned.push(f); } g.owned.sort((a, c) => ORDER.indexOf(a) - ORDER.indexOf(c)); g.ui.forms?.(); yield 0.4;
-      g.ui.stand?.(SCENES.stand); g.sfx("great"); yield 4.2; g.black = 0; b.hat = null; g.wisp.hide = false; g.wisp.held = null; g.wisp.dim = 0; p.max = g.maxHp; p.hp = p.max; p.inv = 1.5; b.two = true; b.hp = b.max = 80; b.live = true; b.go("reel", 1.6); g.ui.boss?.(b.name, 1); g.sound.mood?.("final"); g.save();
+      for (let i = 0; i < 6; i++) { g.lent = i + 1; g.sfx("candle"); yield* g.talk([SCENES.gifts[i]]); } g.ui.forms?.(); yield 0.4;
+      g.ui.stand?.(SCENES.stand); g.sfx("great"); yield 4.2; g.black = 0; b.hat = null; g.wisp.hide = false; g.wisp.held = null; g.wisp.dim = 0; p.max = g.maxHp; p.hp = p.max; p.inv = 1.5; b.two = true; b.wits = 2; b.hp = b.max = 80; b.live = true; b.go("reel", 1.6); g.ui.boss?.(b.name, 1); g.sound.mood?.("final"); g.save();
     }); return; }
     g.flags.boss_L3 = true; g.arena(false); g.ui.boss?.(null); g.stop = 0.3; g.bump(16); g.sfx("bossdown"); g.burst("scrapink", this.x, this.y - 90, 50); b.st = "beaten"; b.bare = true;
     g.cut(function* () { g.sound.mood?.("hush"); yield 1.2; b.face = Math.sign(p.x - b.x) || 1; yield* g.talk(SCENES.beaten); const q = g.room.props.find((o) => o.type === "wick"); g.wisp.held = { x: q.px, y: q.py - 236 }; yield 1.6; g.sound.mood?.("dawn"); g.dawn = 0.001; g.sfx("great"); yield 3.2; g.flags.end = true; g.spot = { room: "T1", x: 20, y: 22 }; g.owed = []; g.save(); g.mode = "end"; g.ui.ending?.(); });

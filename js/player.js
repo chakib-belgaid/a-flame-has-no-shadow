@@ -18,13 +18,13 @@ export const FORMS = {
   wheel: { name: "Wheel", loan: true, jump: [2.4, 2.8, 2.8], run: [520, 600, 560], weight: [0, 1, 2] },
 };
 export const ORDER = ["ink", "hare", "umbrella", "bell", "carp", "scissors", "moth"];
-export const DASH = [0.13, 0.17, 0.2], FLIGHT = [3.2, 2.5, 1.8];
+export const DASH = [0.13, 0.17, 0.2], FLIGHT = [3.2, 2.5, 1.8], STEAM = 0.72;
 
 export function newPlayer(x, y) {
   return {
     x, y, vx: 0, vy: 0, w: 26, h: 48, face: 1, form: "ink", size: 1, want: 1, ground: false, coyote: 0, buf: 0,
     jumped: false, dj: false, slip: 0, slipCd: 0, slipAir: false, act: 0, actCd: 0, dash: 0, dx: 1, dy: 0, dashAir: false,
-    slam: false, glide: false, swim: false, dart: 0, dartCd: 0, fly: false, stam: 2.5, steam: 1.1, drop: 0, hp: 5, max: 5,
+    slam: false, glide: false, swim: false, dart: 0, dartCd: 0, fly: false, stam: 2.5, steam: STEAM, drop: 0, hp: 4, max: 4,
     inv: 0, stun: 0, sx: x, sy: y, safeT: 0, run: 0, air: 0, fallFrom: y, cramped: 0, swap: 0, shield: 0, up: 0,
   };
 }
@@ -105,7 +105,7 @@ export function setForm(g, p, f) {
   if (!free(g, p, p.x, p.y, p.w, p.h)) { p.form = "ink"; }
   g.fx("form", p); return true;
 }
-const inInk = (g, p, x = p.x, y = p.y - p.h / 2) => g.room.tile(Math.floor(x / T), Math.floor(y / T)) === INK;
+const inInk = (g, p, x = p.x, y = p.y - p.h / 2) => g.room.wet(Math.floor(x / T), Math.floor(y / T));
 
 function strike(g, p, o) { g.strike({ x: p.x + (o.ox || 0), y: p.y - p.h / 2 + (o.oy || 0), r: o.r, dmg: o.dmg, kind: o.kind, kb: o.kb ?? 240, face: p.face, ttl: o.ttl || 0.12, follow: o.follow ? p : null, ox: o.ox || 0, oy: o.oy || 0 }); }
 
@@ -203,7 +203,7 @@ export function stepPlayer(g, p, i, dt) {
       if (p.form === "hare" && s === 2 && fell > 5 * T) { strike(g, p, { r: 130, dmg: 2, kind: "quake", kb: 320, ttl: 0.15 }); g.fx("quake", p); }
     }
     if (!p.slam) p.vy = 0;
-    p.coyote = 0.09; p.slipAir = p.dashAir = p.dj = false; p.stam = FLIGHT[s]; p.steam = 1.1; p.fallFrom = p.y; p.air = 0;
+    p.coyote = 0.09; p.slipAir = p.dashAir = p.dj = false; p.stam = FLIGHT[s]; p.steam = STEAM; p.fallFrom = p.y; p.air = 0;
     if (Math.abs(p.vx) > 20) p.run += dt * (6 + Math.abs(p.vx) / 34) / (0.6 + 0.4 * SIZES[s].k);
     // remember firm ground, for when the pins get you
     p.safeT += dt; if (p.safeT > 0.12) { p.safeT = 0; if (firm(g, p)) { p.sx = p.x; p.sy = p.y; } }

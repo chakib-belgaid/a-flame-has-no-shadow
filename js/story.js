@@ -8,21 +8,30 @@ export const INTRO = [
 // Lines whispered from the prompt box under the stage. {move} and friends become the right keys for the device.
 export const SAY = {
   wake: ["Psst. You're on.", "{move} to walk. {jump} to jump. Go on, nobody's watching. Nobody's awake.", "I know every shadow in this town by its feet, and I don't know yours. Who do you belong to?"],
-  flame: ["And there's a flame with no candle. What a pair of strays.", "{aim}. Leave it be and it goes where you go.", "Now bring the flame to that teapot and {borrow}. Only a loan, mind."],
+  flame: ["And there's a flame with no candle. What a pair of strays.", "{aim}. Leave it be and it goes where you go.", "Now bring the flame to that teapot and {borrow}.", "It stays when you go. You've nowhere to keep it."],
   small: ["Send the flame far off and you'll go small.", "The farther the flame, the smaller the shadow. Mice manage it."],
   great: ["Now fetch it close. Right up against you.", "The nearer the flame, the greater the shadow. That plate wants somebody heavy."],
   lace: ["That bridge is lace. It only holds where there's light on it."],
   fight: ["Those are the Unpinned. Shadows that came loose when the Lamp went out.", "{act} to lash out. {slip} to slip through.", "And mind the flame. It makes THEM bigger too."],
-  square: ["Tallow Square. The shadows used to go round here like horses.", "Everyone stopped mid-step. They'll keep. It's their shadows you want.", "There's a way up on the left, past the balconies."],
+  knots: ["Bare pegs from here. Nothing to borrow until the far side.", "What you've tied is what you've got. The Cloakroom in the Square has the rest."],
+  square: ["Tallow Square. The shadows used to go round here like horses.", "Everyone stopped mid-step. They'll keep. It's their shadows you want.", "There's a way up on the left. The balconies are a pot of tea apart."],
+  cloak: ["The Cloakroom. Whatever you borrow gets hung up here as well.", "Six pegs. You'll never remember all six. Choose."],
   roofs: ["That door has six locks and no keyhole. It wants six shadows.", "There's you, but you don't count. No offence."],
-  orchard: ["Burdock's orchard. He leaps his own gate every evening, to show off."],
+  orchard: ["Burdock's orchard. He leaps his own gate every evening, to show off.", "You can't jump that. Something that rolls might."],
+  boughs: ["Nobody comes out here but Burdock. He says there's a handkerchief snagged at the far end."],
+  gutter: ["Did you bring the Hare? The gutters are no place for legs like yours."],
   draft: ["Chimneys breathe out. Hold {jump} and let it have you.", "The storm drain won't open while that iron bird has the wind on its side. It's up top."],
-  works: ["Oh, this is the deep end of the clock. I don't come down here.", "Those tall ones look before they stab. Watch the neck."],
+  works: ["Oh, this is the deep end of the clock. I don't come down here.", "Those tall ones don't feel a slap. Cut them down, land on them, or ring until they wobble.", "And it's a long way across after that tower. Small and slow, dear."],
+  drain: ["All pins, all the way down. Float.", "Keep that umbrella if you can. There isn't another one below."],
+  rise: ["Hare, Umbrella, Bell, Hare. Say it back to me.", "Don't look down."],
   bell: ["In the air, {act} to fall like a bell. On the ground, {act} to ring.", "Some things only stand up when they're called."],
-  gloom: ["Careful. That's gloom. It's a wall until a light argues with it.", "Three wicks down here. Light all three and the floor gives."],
-  carp: ["The ink's only a wall if you aren't a fish.", "{act} to dart. Come out fast and you'll fly."],
+  gloom: ["Careful. That's gloom. It's a wall until a light argues with it.", "Three wicks down here. Light all three and the floor gives, over on the left.", "Ring first. Then be something that jumps."],
+  carp: ["The ink's only a wall if you aren't a fish.", "{act} to dart. Come out fast and you'll fly.", "Touch dry land in the next room and the fish goes home. Tie it."],
+  sable: ["That wall was put up to keep the draughts off her. The draught goes straight up it."],
+  cellar: ["There's something under this stage. I've heard it, on quiet nights. All of them, lately.", "You'd have to come down like a bell. And then it's wet."],
   cut: ["Don't look away from the dress forms. Keep the flame on them and they're furniture.", "Or put on the crown. They're terrible snobs."],
   loft: ["Everything up here hangs by a thread. Sound familiar?"],
+  fall: ["Somebody left a handkerchief behind the stiff card. You'd need wings to hover there and a good big pair of shears."],
 };
 export const OWNERS = {
   hare: { who: "Burdock", thing: "one Hare", still: "Burdock, halfway over his own gate", place: "The Burrow Orchard",
@@ -51,8 +60,8 @@ export const OWNERS = {
     back: [["Lull", "You flew straight at it? Just like that?"], ["Lull", "Nine years I only went round."], ["Lull", "I'll sit here, I think. This one's little, but it's mine."]] },
 };
 export const LOANS = {
-  teapot: { name: "a teapot", learn: "Hold {jump} in the air and boil. Leave the room and it goes back on the table." },
-  wheel: { name: "a cartwheel", learn: "Get rolling. It doesn't like to stop." },
+  teapot: { name: "a teapot", learn: "Hold {jump} in the air and boil. Leave the room and it goes back on its peg." },
+  wheel: { name: "a cartwheel", learn: "Get rolling. It doesn't like to stop, and it goes through people." },
   crown: { name: "a paper crown", learn: "Nobody lays a hand on you. You can't lay a hand on them either." },
 };
 export const SCENES = {
@@ -72,4 +81,12 @@ export const SCENES = {
   last: "you.",
   owed: "Owed: nothing.",
 };
-export const HINT = { rest: "{up} to travel by candle", borrow: "{borrow}: borrow", giveback: "{borrow}: give it back", heavy: "Needs more weight" };
+export const KNOT = {
+  first: "A handkerchief with a knot in it, for remembering. One knot, one shape. Borrow something while a knot is free and it comes with you.",
+  more: (n) => n === 5 ? "Five knots. There's no more handkerchief." : `You can remember ${["", "one shape", "two shapes", "three shapes", "four shapes"][n]} at once.`,
+  lost: (name) => `The ${name} goes home. You had no knot to remember it by.`,
+  full: "All your knots are taken, so it stays in this room. {knot} to choose what to forget.",
+  learnt: (who, name) => `${who} has learned the ${name}. Be something else.`,
+  armour: { inkpot: "The lid's shut. Wait for it to open, or land on it.", ram: "All forehead. Get behind it, or land on it.", stilt: "Too much leg to feel a slap. Cut it, stamp on it or ring it dizzy.", shy: "It's only a dress form while you look at it. Scissors don't care.", tack: "That's the sharp end." },
+};
+export const HINT = { wear: (name) => `This belongs to somebody. Wear the ${name} to give it back`,  rest: "{up} to travel by candle", borrow: "{borrow}: borrow", giveback: "{borrow}: give it back", heavy: "Needs more weight" };
