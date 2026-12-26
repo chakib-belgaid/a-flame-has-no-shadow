@@ -1,0 +1,11 @@
+{
+  "name": "a-flame-has-no-shadow",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "serve": "python3 -m http.server 8080",
+    "test": "node test/world.mjs && node test/sim.mjs",
+    "test:routes": "node test/routes.mjs"
+  }
+}

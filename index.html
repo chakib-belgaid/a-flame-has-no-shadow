@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>A Flame Has No Shadow</title>
+<meta name="claude:search" content="A story-driven metroidvania platformer played in the browser. You steer a living shadow with the keyboard while a small flame follows the mouse; the nearer the flame, the bigger the shadow. Borrow the shadows of a hare, an umbrella, a bell, a carp, scissors and a moth to explore a town inside a lamp, fight bosses, then give every shadow back. Drawn like a papercut shadow-puppet theatre.">
+<meta name="theme-color" content="#14070c">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@400;600&family=Grenze:ital,wght@0,400;0,600;1,400&display=swap">
+<link rel="stylesheet" href="css/game.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="game" tabindex="0" aria-label="The game. Move the Shadow with the keyboard, guide the Wisp with the mouse."></canvas>
+  <div id="place" aria-live="polite"><b></b><span></span></div>
+  <p id="hint" role="status"></p>
+  <p id="whisper" aria-live="polite"></p>
+  <div id="toast" role="status"></div>
+  <div id="learn"><b></b><span></span></div>
+  <div id="say" role="dialog" aria-live="assertive"><b></b><p></p><i aria-hidden="true"></i></div>
+  <p id="stand"></p>
+  <nav id="bar"><button id="bMap" type="button" aria-label="Map and ledger">Map</button><button id="bPause" type="button" aria-label="Pause">Pause</button></nav>
+
+  <section id="title" class="screen">
+    <h1><span>A Flame</span> <span>Has No</span> <span>Shadow</span></h1>
+    <p id="pitch">You are one. Yours is the only one who follows you.</p>
+    <div class="menu"><button id="tCont" type="button" hidden>Continue</button><button id="tNew" type="button">Begin</button><button id="tHow" type="button">How to play</button></div>
+    <p id="tnote">Best with headphones, a mouse and the lights off.</p>
+  </section>
+  <section id="intro" class="screen" hidden><p></p></section>
+  <section id="pause" class="screen sheet" hidden aria-labelledby="ph">
+    <h2 id="ph">Interval</h2>
+    <div class="menu"><button id="pGo" type="button">Back to the stage</button><button id="pMap" type="button">Map and ledger</button><button id="pBack" type="button">Return to last candle</button></div>
+    <div class="opts">
+      <label for="oMusic">Music <input id="oMusic" type="range" min="0" max="100" value="70"></label>
+      <label for="oSfx">Sounds <input id="oSfx" type="range" min="0" max="100" value="80"></label>
+      <label for="oShake"><input id="oShake" type="checkbox" checked> Screen shake</label>
+      <label for="oKind"><input id="oKind" type="checkbox"> Kind evening: nothing can hurt you</label>
+    </div>
+    <dl id="keys"></dl>
+  </section>
+  <section id="map" class="screen sheet" hidden aria-labelledby="mh">
+    <header><h2 id="mh">Tallow, so far</h2><button id="mClose" type="button">Close</button></header>
+    <div id="chart"><canvas id="mapcv" aria-label="Map of the rooms you have visited"></canvas><div id="pins"></div></div>
+    <div id="ledger"><h3>The ledger</h3><ul></ul><p id="count"></p></div>
+  </section>
+  <section id="end" class="screen" hidden><p id="endline"></p><div class="menu" hidden><button id="eGo" type="button">Walk around a while</button></div></section>
+
+  <div id="touch" hidden>
+    <div id="stick" aria-label="Move"><i></i></div>
+    <div id="pads"><button id="kForm" type="button" aria-label="Next shape">Shape</button><button id="kSlip" type="button" aria-label="Slip">Slip</button><button id="kAct" type="button" aria-label="Act">Act</button><button id="kJump" type="button" aria-label="Jump">Jump</button></div>
+  </div>
+</main>
+<noscript>This game needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

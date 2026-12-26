@@ -1,0 +1,75 @@
+// Every word in the game.
+export const TITLE = "A Flame Has No Shadow";
+export const INTRO = [
+  "The town of Tallow was built inside a lamp.",
+  "Every evening the Lamp turned, and every shadow in Tallow turned with it.",
+  "Then somebody put it out.",
+];
+// Lines whispered from the prompt box under the stage. {move} and friends become the right keys for the device.
+export const SAY = {
+  wake: ["Psst. You're on.", "{move} to walk. {jump} to jump. Go on, nobody's watching. Nobody's awake.", "I know every shadow in this town by its feet, and I don't know yours. Who do you belong to?"],
+  flame: ["And there's a flame with no candle. What a pair of strays.", "{aim}. Leave it be and it goes where you go.", "Now bring the flame to that teapot and {borrow}. Only a loan, mind."],
+  small: ["Send the flame far off and you'll go small.", "The farther the flame, the smaller the shadow. Mice manage it."],
+  great: ["Now fetch it close. Right up against you.", "The nearer the flame, the greater the shadow. That plate wants somebody heavy."],
+  lace: ["That bridge is lace. It only holds where there's light on it."],
+  fight: ["Those are the Unpinned. Shadows that came loose when the Lamp went out.", "{act} to lash out. {slip} to slip through.", "And mind the flame. It makes THEM bigger too."],
+  square: ["Tallow Square. The shadows used to go round here like horses.", "Everyone stopped mid-step. They'll keep. It's their shadows you want.", "There's a way up on the left, past the balconies."],
+  roofs: ["That door has six locks and no keyhole. It wants six shadows.", "There's you, but you don't count. No offence."],
+  orchard: ["Burdock's orchard. He leaps his own gate every evening, to show off."],
+  draft: ["Chimneys breathe out. Hold {jump} and let it have you.", "The storm drain won't open while that iron bird has the wind on its side. It's up top."],
+  works: ["Oh, this is the deep end of the clock. I don't come down here.", "Those tall ones look before they stab. Watch the neck."],
+  bell: ["In the air, {act} to fall like a bell. On the ground, {act} to ring.", "Some things only stand up when they're called."],
+  gloom: ["Careful. That's gloom. It's a wall until a light argues with it.", "Three wicks down here. Light all three and the floor gives."],
+  carp: ["The ink's only a wall if you aren't a fish.", "{act} to dart. Come out fast and you'll fly."],
+  cut: ["Don't look away from the dress forms. Keep the flame on them and they're furniture.", "Or put on the crown. They're terrible snobs."],
+  loft: ["Everything up here hangs by a thread. Sound familiar?"],
+};
+export const OWNERS = {
+  hare: { who: "Burdock", thing: "one Hare", still: "Burdock, halfway over his own gate", place: "The Burrow Orchard",
+    take: ["Burdock was halfway over the gate when the light went. He has been halfway over it ever since.", "Without his shadow he weighs almost nothing. Up he goes."],
+    learn: "Jump much higher. {act} to kick, or to stamp on heads.", ledger: "Owed: one Hare, to Burdock.",
+    back: [["Burdock", "Is the gate still there?"], ["Burdock", "Good. Then I'd better finish."], ["Burdock", "You kept him well fed. He's never jumped this quietly."]] },
+  umbrella: { who: "Mrs. Petrichor", thing: "one Umbrella", still: "Mrs. Petrichor, waiting for the last tram", place: "Rainmarket",
+    take: ["Mrs. Petrichor has met every last tram for eleven years. Nobody has ever got off it.", "Without its shadow the umbrella forgets about gravity. It takes her along."],
+    learn: "Hold {jump} to glide and ride drafts. {act} to open it in something's face.", ledger: "Owed: one Umbrella, to Mrs. Petrichor.",
+    back: [["Mrs. Petrichor", "It's stopped raining. I suppose I needn't wait any more."], ["Mrs. Petrichor", "I'd like to wait a little longer, if it's all the same to you."]] },
+  bell: { who: "Tolliver", thing: "one Bell", still: "Tolliver, both hands on the rope", place: "The Sunken Belfry",
+    take: ["Tolliver is deaf. He rings by the feeling in his feet, and he has never once been late.", "The bell lets go of its shadow. Something underneath the town hears it fall."],
+    learn: "Too heavy to jump. {act} rings it. In the air, {act} drops it.", ledger: "Owed: one Bell, to Tolliver.",
+    back: [["Tolliver", "I felt that ring in my feet, all the way up here. That was you?"], ["Tolliver", "Good strike. Bit early."]] },
+  carp: { who: "Great-Aunt Sable", thing: "one Carp", still: "Great-Aunt Sable, asleep in the ink", place: "The Inkwell",
+    take: ["Great-Aunt Sable was here before the town. They built the Inkwell round her so as not to be rude.", "Her shadow slides off like a wet coat."],
+    learn: "Swim through ink. {act} to dart, and leap out of it.", ledger: "Owed: one Carp, to Great-Aunt Sable.",
+    back: [["Great-Aunt Sable", "You've brought it back wet. How thoughtful."], ["Great-Aunt Sable", "I am very old, dear, and I have seen brighter lamps than that one. Ask yourself what they shone on."]] },
+  scissors: { who: "Miss Pinch", thing: "one pair of Scissors", still: "Miss Pinch, mid-snip", place: "The Cutting Room",
+    take: ["Miss Pinch can cut a suit by ear. When shadows came in torn, she took them up for free.", "She's holding a pattern on the table. It has your outline. The name on it has been cut out."],
+    learn: "{act} to cut through paper, threads and anything rude. Aim it.", ledger: "Owed: one pair of Scissors, to Miss Pinch.",
+    back: [["Miss Pinch", "You've been cutting with the wrong hand. Never mind. Everybody does."], ["Miss Pinch", "He came to me for a pattern, you know. The Snuffer. He wanted something that would lie still."]] },
+  moth: { who: "Lull", thing: "one Moth", still: "Lull, one lap from the Lamp", place: "The Star Loft",
+    take: ["Lull flew round the Lamp for nine years, a little closer every night.", "When it went out Lull was one wingbeat from touching it."],
+    learn: "Hold {jump} in the air to fly towards the flame. {act} for sleepy dust.", ledger: "Owed: one Moth, to Lull.",
+    back: [["Lull", "You flew straight at it? Just like that?"], ["Lull", "Nine years I only went round."], ["Lull", "I'll sit here, I think. This one's little, but it's mine."]] },
+};
+export const LOANS = {
+  teapot: { name: "a teapot", learn: "Hold {jump} in the air and boil. Leave the room and it goes back on the table." },
+  wheel: { name: "a cartwheel", learn: "Get rolling. It doesn't like to stop." },
+  crown: { name: "a paper crown", learn: "Nobody lays a hand on you. You can't lay a hand on them either." },
+};
+export const SCENES = {
+  square: [["", "Up on the carousel, someone very tall is holding a very long pole."], ["The Snuffer", "There you are, little spark."], ["The Snuffer", "Stay where you are. I'll come down for you when it's properly dark."]],
+  rising: [["The Snuffer", "Every time you borrow from them, it burns a little lower. Haven't you noticed?"], ["The Snuffer", "Let me put it somewhere safe."]],
+  pattern: [["", "Someone has cut a shadow in your shape, and it's better at being you."]],
+  loft: [["The Snuffer", "Ninety years I trimmed that Lamp. I watched the whole town lean on it."], ["The Snuffer", "I didn't put it out because I hated it."]],
+  door: ["Six shadows, and one that doesn't count. The door gives up."],
+  lamp: [["Prompter", "It's me. I've never come up this far."], ["Prompter", "You took their shadows and they got so light they floated off. They've all fetched up in here."], ["Prompter", "I expect they'd like them back. One floor at a time."]],
+  meet: [["The Snuffer", "You gave them all back. That was decent."], ["The Snuffer", "Now you know what I know. Every shadow is a weight, and a flame can only carry so many."], ["The Snuffer", "Give me the spark. I'll keep it under my hat, in the dark, where nothing leans on it. It'll never go out."], ["The Snuffer", "And you. You've come all this way and never asked? A flame has no shadow."], ["The Snuffer", "So what have YOU been doing to it?"]],
+  capped: [["The Snuffer", "Hush now."]],
+  dark: ["", "It's very quiet under the hat.", "No light. So, no shadow. So, no you."],
+  gifts: [["Lull", "I've a little one here. It isn't much."], ["Miss Pinch", "Hold mine up. Higher. Honestly."], ["Great-Aunt Sable", "Dear, one candle throws a faint shadow."], ["Tolliver", "Two throw a better one."], ["Mrs. Petrichor", "It turns out I was waiting for this."], ["Burdock", "Take him! Take all of them! It's not borrowing if we're holding them out to you!"]],
+  stand: "A flame has no shadow. Unless there's a brighter light behind it.",
+  beaten: [["The Snuffer", "It had one."], ["The Snuffer", "Ninety years I stood behind that Lamp, and I never once walked round to look."], ["The Snuffer", "It had one, and I cut it loose. I thought I was taking off a weight."], ["", "He holds out the pole. There's room on the end of it for a very small flame."]],
+  ending: ["The Lamp never needed one great fire. It needed the street lit up around it.", "That night Tallow turned again, and everybody's shadow went round with them.", "Burdock's comes out to play on Thursdays. Mrs. Petrichor's tram was late, but somebody got off it.", "The Snuffer has a small lamp of his own now. He's careful with it. He lets it burn.", "And on the highest wall, if you stand where the light is best, you can see a flame. And underneath it, hand in hand with it,"],
+  last: "you.",
+  owed: "Owed: nothing.",
+};
+export const HINT = { rest: "{up} to travel by candle", borrow: "{borrow}: borrow", giveback: "{borrow}: give it back", heavy: "Needs more weight" };
