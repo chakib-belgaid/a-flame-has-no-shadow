@@ -7,41 +7,46 @@ export const dot = (c, x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); c.fi
 const oval = (c, x, y, a, b, r = 0) => { c.beginPath(); c.ellipse(x, y, Math.abs(a), Math.abs(b), r, 0, TAU); c.fill(); };
 export const line = (c, w, ...pts) => { c.lineWidth = w; c.lineCap = "round"; c.lineJoin = "round"; c.beginPath(); c.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]); c.stroke(); };
 // ink: body colour, hole: what shows through the cuts, eye: eye light
-const eyes = (c, o, x, y, r = 3, gap = 8, squint = 1) => { if (!o.hole) return; const b = (o.t * 0.31) % 1 > 0.965 ? 0.12 : squint; c.fillStyle = o.eye; oval(c, x - gap / 2, y, r * 0.72, r * 1.25 * b, 0.12); oval(c, x + gap / 2, y, r * 0.72, r * 1.25 * b, -0.12); c.fillStyle = o.ink; };
+const NIL = { x: 0, y: 0 };
+const eyes = (c, o, x, y, r = 3, gap = 8, squint = 1) => { if (!o.hole) return; const b = (o.t * 0.31) % 1 > 0.965 ? 0.12 : squint * (o.wide || 1); if (o.look) { x += o.look.x * gap * 0.2; y += o.look.y * r * 0.6; } c.fillStyle = o.eye; oval(c, x - gap / 2, y, r * 0.72, r * 1.25 * b, 0.12); oval(c, x + gap / 2, y, r * 0.72, r * 1.25 * b, -0.12); c.fillStyle = o.ink; };
 const holes = (c, o, f) => { if (!o.hole) return; c.fillStyle = c.strokeStyle = o.hole; f(); c.fillStyle = c.strokeStyle = o.ink; };
 const leg = (c, x, y, a, l, w = 3.2) => { const kx = x + Math.sin(a) * l * 0.55, ky = y + Math.cos(a) * l * 0.5, fx = x + Math.sin(a) * l * 0.9, fy = Math.min(0, y + l * (0.92 + Math.cos(a) * 0.08)) - Math.max(0, Math.sin(a + 0.6)) * 3; line(c, w, x, y, kx + 1.5, ky, fx, fy, fx + 5, fy); };
 const flick = (c, x, y, h, lean, t) => { c.beginPath(); c.moveTo(x - h * 0.3, y); c.quadraticCurveTo(x - h * 0.34 + lean * 0.3, y - h * 0.5, x + lean + Math.sin(t * 7) * h * 0.08, y - h); c.quadraticCurveTo(x + h * 0.36 + lean * 0.2, y - h * 0.4, x + h * 0.3, y); c.fill(); };
 
 export const FORM = {
+  // o.hair: where the plume on its head has got to. o.lag: how late the loose parts are. o.sit, o.still: nothing to do.
   ink(c, o) {
-    const s = Math.sin(o.run), sp = clamp(o.vx / 300, -1, 1), air = !o.ground, lean = -sp * 7 - clamp(o.vy / 90, -7, 7) * 0.3 - 3;
-    if (air) { leg(c, -4, -15, -0.5, 14); leg(c, 4, -15, 0.5 + clamp(o.vy / 900, -0.4, 0.5), 15); } else { leg(c, -4, -15, s * 0.85 * Math.abs(sp), 15); leg(c, 4, -15, -s * 0.85 * Math.abs(sp), 15); }
-    const b = Math.abs(sp) * Math.abs(Math.cos(o.run)) * 2, w = Math.sin(o.t * 5) * 0.8;
-    c.beginPath(); c.moveTo(-9, -12 - b); c.bezierCurveTo(-15, -19 - b, -14, -32 - b, -8, -39 - b); c.bezierCurveTo(-4, -45 - b, lean * 0.5 - 1, -48 - b, lean + w, -59 - b + clamp(o.vy / 160, -4, 5)); c.bezierCurveTo(lean * 0.4 + 7, -50 - b, 8, -45 - b, 11, -38 - b); c.bezierCurveTo(16, -30 - b, 14, -18 - b, 9, -12 - b); c.quadraticCurveTo(5, -9 - b + w, 1, -12 - b); c.quadraticCurveTo(-4, -8 - b - w, -9, -12 - b); c.fill();
-    const a = o.act > 0; if (a) { const d = o.dir; c.save(); c.translate(0, -26); c.rotate(d === "up" ? -1.5 : d === "down" ? 1.5 : 0); const k = 1 - o.act / 0.2; c.globalAlpha *= 0.95 - k * 0.5; c.beginPath(); c.arc(4, 0, 46, -1.15 + k * 0.9, 1.15 * (0.2 + k), false); c.arc(-9, 2, 47, 1.0 * (0.2 + k), -0.95 + k * 0.9, true); c.fill(); c.restore(); }
-    else { line(c, 2.6, 7, -26 - b, 13, -19 - b + s * 3 * Math.abs(sp), 15, -13 - b + s * 4 * Math.abs(sp)); line(c, 2.6, -7, -26 - b, -13, -20 - b - s * 3 * Math.abs(sp), -14, -13 - b); }
-    eyes(c, o, 4, -30 - b, 3.6, 9);
+    const s = Math.sin(o.run), sp = clamp(o.vx / 300, -1, 1), air = !o.ground, z = o.lag || NIL, sit = o.sit || 0, still = o.still || 0, go = Math.abs(sp), lean = -sp * 7 - clamp(o.vy / 90, -7, 7) * 0.3 - 3;
+    if (sit > 0.05) { leg(c, -2, -15 + sit * 7, sit * 1.15, 14); leg(c, 5, -15 + sit * 7, sit * 1.4 + Math.sin(o.t * 2.1) * 0.08, 15); } else if (air) { const f = clamp(o.vy / 900, -0.4, 0.5); leg(c, -4, -15, -0.5 - z.x * 0.3, 14); leg(c, 4, -15, 0.5 + f - z.x * 0.2, 15); } else { const tap = still > 3 && still < 6.4 ? Math.max(0, Math.sin(o.t * 11)) * 0.4 : 0; leg(c, -4, -15, s * 0.95 * go, 15); leg(c, 4, -15, -s * 0.95 * go + tap, 15); }
+    c.save(); if (sit) c.translate(0, sit * 7); const b = go * Math.abs(Math.cos(o.run)) * 3.4 + (air ? 0 : (1 - go) * Math.sin(o.t * 2.3) * 0.9), w = Math.sin(o.t * 5) * 0.8, hx = z.x * 3.4, H = o.hair || [[lean * 0.25, -46 - b], [lean * 0.45, -50 - b], [lean * 0.7, -54 - b], [lean * 0.9 + w * 0.6, -57 - b], [lean + w, -61 - b + clamp(o.vy / 160, -4, 5)]];
+    c.beginPath(); c.moveTo(-9 + hx * 0.6, -12 - b); c.bezierCurveTo(-15 + hx * 0.4, -19 - b, -14, -32 - b, -8, -39 - b); c.bezierCurveTo(-6, -43 - b, H[0][0] - 5.5, H[0][1] + 1, H[1][0] - 4, H[1][1]); c.quadraticCurveTo(H[2][0] - 2.7, H[2][1], (H[2][0] + H[3][0]) / 2 - 1.8, (H[2][1] + H[3][1]) / 2); c.quadraticCurveTo(H[3][0] - 1.2, H[3][1], H[4][0], H[4][1]); c.quadraticCurveTo(H[3][0] + 1.5, H[3][1], (H[2][0] + H[3][0]) / 2 + 2.2, (H[2][1] + H[3][1]) / 2); c.quadraticCurveTo(H[2][0] + 3.4, H[2][1], H[1][0] + 5, H[1][1]); c.bezierCurveTo(H[0][0] + 8, H[0][1] + 1, 9, -44 - b, 11, -38 - b); c.bezierCurveTo(16, -30 - b, 14 + hx * 0.4, -18 - b, 9 + hx * 0.6, -12 - b);
+    for (let i = 0; i < 3; i++) { const x = 9 - i * 6, e = 2.4 + Math.sin(o.t * 2.7 + i * 2.1) * 1.9 + (air ? 2 : 0); c.quadraticCurveTo(x - 1.6 + hx, -11 - b + e * 1.5, x - 3 + hx, -11 - b + e); c.quadraticCurveTo(x - 4.6 + hx * 0.8, -12 - b, x - 6 + hx * 0.6, -12.6 - b); } c.fill();
+    // a second lick of smoke, never quite with the first
+    if (o.hole) { const q = Math.sin(o.t * 3.7) * 2.2; c.beginPath(); c.moveTo(H[1][0] - 3, H[1][1] + 3); c.quadraticCurveTo(H[2][0] - 5.5 + q * 0.4, H[2][1] + 2, H[2][0] - 6 + q, H[2][1] - 4.5); c.quadraticCurveTo(H[2][0] - 3 + q * 0.3, H[2][1] + 2.4, H[1][0] + 2, H[1][1] + 3); c.fill(); }
+    if (o.act > 0) { const d = o.dir, k = 1 - o.act / 0.2; c.save(); c.translate(0, -26); c.rotate(d === "up" ? -1.5 : d === "down" ? 1.5 : 0); c.globalAlpha *= 0.95 - k * 0.5; const a0 = -1.35 + k * 1.1, a1 = Math.min(1.35, -0.1 + k * 1.9), am = (a0 + a1) / 2; c.beginPath(); c.arc(2, 0, 49, a0, a1); c.quadraticCurveTo(2 + Math.cos(am) * 27, Math.sin(am) * 27, 2 + Math.cos(a0) * 49, Math.sin(a0) * 49); c.fill(); if (o.hole) { c.strokeStyle = o.hole; c.lineCap = "round"; for (const [r, w2, d2] of [[50, 2.4, 0.12], [55, 1.3, 0.5]]) if (a1 - 0.1 > a0 + d2) { c.lineWidth = w2 * (1.2 - k); c.beginPath(); c.arc(2, 0, r, a0 + d2, a1 - 0.1); c.stroke(); } c.strokeStyle = o.ink; } c.restore(); line(c, 2.8, 6, -26 - b, 15, -28 - b, 24, -27 - b); line(c, 2.6, -7, -26 - b, -14, -22 - b, -17, -28 - b); }
+    else { const up = air ? clamp(o.vy / 420, 0, 1) : 0, wave = still > 6.4 && still < 8 ? 1 : 0, f = Math.sin(o.t * 24) * up * 1.6; if (wave) line(c, 2.6, 7, -28 - b, 15, -33 - b, 17 + Math.sin(o.t * 13) * 4, -42 - b); else line(c, 2.6, 7, -26 - b, 13 - z.x * 2, lerp(-19 + s * 4 * go, -33, up) - b, 15 - z.x * 5, lerp(-13 + s * 6 * go, -41 + f, up) - b); line(c, 2.6, -7, -26 - b, -13 - z.x * 2, lerp(-20 - s * 4 * go, -33, up) - b, -14 - z.x * 5, lerp(-13 - s * 5 * go, -41 - f, up) - b); }
+    eyes(c, o, 4, -30 - b, 3.6, 9); c.restore();
   },
   hare(c, o) {
     const s = Math.sin(o.run), sp = clamp(Math.abs(o.vx) / 290, 0, 1), air = !o.ground, e = clamp(o.vy / 700, -1, 1), k = o.act > 0 ? 1 : 0;
-    c.save(); if (air) c.rotate(clamp(o.vy / 2200, -0.35, 0.3) * 1); if (k && air) c.rotate(0.5);
+    const z = o.lag || NIL, tw = o.still > 1 && Math.sin(o.t * 1.7) > 0.9 ? Math.sin(o.t * 38) * 0.16 : 0; c.save(); if (!air) c.translate(0, -Math.abs(Math.sin(o.run * 0.5)) * 5 * sp); if (air) c.rotate(clamp(o.vy / 2200, -0.35, 0.3) * 1); if (k && air) c.rotate(0.5);
     if (air) { line(c, 5, -9, -13, -19, -7, -26 - e * 4, -1 + e * 5); line(c, 4.4, -4, -12, -13, -3, -20, 4 + e * 5); line(c, 3.2, 9, -15, 17, -11, 22, -13); } else { line(c, 5, -9, -12, -14 + s * 6 * sp, -6, -6 + s * 11 * sp, -1); line(c, 3, 8, -13, 9 - s * 6 * sp, -6, 11 - s * 9 * sp, -1); }
     if (k && !air) line(c, 6, -4, -14, 14, -16, 30, -18);
     c.beginPath(); c.moveTo(-15, -10); c.bezierCurveTo(-21, -22, -10, -31, 1, -28); c.bezierCurveTo(6, -30, 9, -31, 12, -28); c.bezierCurveTo(14, -18, 10, -8, 0, -7); c.quadraticCurveTo(-9, -5, -15, -10); c.fill(); dot(c, -17, -15, 4.2);
     oval(c, 10, -34, 9.5, 7.4, 0.25); oval(c, 17, -32, 4, 3.4);
-    for (const [x, a, h] of [[5, -0.35, 23], [9, -0.05, 25]]) { c.save(); c.translate(x, -38); c.rotate(a - sp * 0.5 + e * 0.75 + Math.sin(o.t * 3 + x) * 0.04); oval(c, 0, -h / 2, 3.6, h / 2); holes(c, o, () => oval(c, 0.4, -h / 2, 1.2, h / 3)); c.restore(); }
+    for (const [x, a, h] of [[5, -0.35, 23], [9, -0.05, 25]]) { c.save(); c.translate(x, -38); c.rotate(a - sp * 0.4 + e * 0.6 + z.x * 0.34 + z.y * 0.16 + Math.sin(o.t * 3 + x) * 0.05 + (x > 6 ? tw : 0)); oval(c, 0, -h / 2, 3.6, h / 2); holes(c, o, () => oval(c, 0.4, -h / 2, 1.2, h / 3)); c.restore(); }
     eyes(c, o, 13, -35, 2.8, 5.5); c.restore();
   },
   umbrella(c, o) {
-    const open = o.glide || o.shield > 0 ? 1 : 0, k = (o.k1 = lerp(o.k1 ?? open, open, 0.3)), side = o.shield > 0 && !o.glide && o.dir === "side", sw = Math.sin(o.t * 3) * 0.05;
-    c.save(); if (side) { c.translate(4, -22); c.rotate(1.25); c.translate(0, 22); } else c.rotate(clamp(o.vx / 1500, -0.25, 0.25) + (o.glide ? sw : 0)); const hop = o.ground ? Math.abs(Math.sin(o.run)) * 5 * clamp(Math.abs(o.vx) / 200, 0, 1) : 0; c.translate(0, -hop);
+    const open = o.glide || o.shield > 0 ? 1 : 0, k = (o.k1 = lerp(o.k1 ?? open, open, 0.3)), side = o.shield > 0 && !o.glide && o.dir === "side", sw = Math.sin(o.t * 3) * 0.05, z = o.lag || NIL;
+    c.save(); if (side) { c.translate(4, -22); c.rotate(1.25); c.translate(0, 22); } else c.rotate(clamp(o.vx / 1500, -0.25, 0.25) + (o.glide ? sw * 1.8 : sw * 0.4) - z.x * 0.09); const hop = o.ground ? Math.abs(Math.sin(o.run)) * 5 * clamp(Math.abs(o.vx) / 200, 0, 1) : 0; c.translate(0, -hop);
     line(c, 3, 0, -44, 0, -7, 1, -2, 5, 0, 8, -3, 8, -6);
-    const w = lerp(8, 33, k), top = -54, y = lerp(-16, -35, k); c.beginPath(); c.moveTo(0, top); c.bezierCurveTo(w * 0.7, top + 2, w, y - 10 * k, w, y); for (let i = 3; i >= -3; i--) { const x = (w * i) / 3.5; if (i > -4) c.quadraticCurveTo(x + w / 7, y - 6 * k, x - (i === -3 ? w - w * 6 / 7 : 0), y + (i === -3 ? 0 : 1)); } c.bezierCurveTo(-w, y - 10 * k, -w * 0.7, top + 2, 0, top); c.fill(); line(c, 2.4, 0, top, 0, top - 6);
+    const w = lerp(8, 33, k) * (1 + (o.glide ? Math.sin(o.t * 9) * 0.03 : 0) + z.y * 0.05), top = -54, y = lerp(-16, -35, k) + z.y * 3 * k; c.beginPath(); c.moveTo(0, top); c.bezierCurveTo(w * 0.7, top + 2, w, y - 10 * k, w, y); for (let i = 3; i >= -3; i--) { const x = (w * i) / 3.5; if (i > -4) c.quadraticCurveTo(x + w / 7, y - 6 * k, x - (i === -3 ? w - w * 6 / 7 : 0), y + (i === -3 ? 0 : 1)); } c.bezierCurveTo(-w, y - 10 * k, -w * 0.7, top + 2, 0, top); c.fill(); line(c, 2.4, 0, top, 0, top - 6);
     holes(c, o, () => { c.globalAlpha *= 0.55; c.lineWidth = 1; for (const x of [-0.62, 0.62, 0]) { c.beginPath(); c.moveTo(0, top + 3); c.quadraticCurveTo(x * w * 0.9, top + 8, x * w, y - 3); c.stroke(); } c.globalAlpha /= 0.55; }); eyes(c, o, 3, lerp(-28, -42, k), 3, lerp(6, 10, k)); c.restore();
   },
   bell(c, o) {
-    const s = Math.sin(o.run) * clamp(Math.abs(o.vx) / 150, 0, 1), ringing = o.act > 0 && o.ground ? Math.sin(o.act * 40) * 0.22 * o.act * 2 : 0; c.save(); c.rotate(s * 0.1 + ringing);
-    line(c, 4, -5, -8, -6 + s * 5, 0); line(c, 4, 5, -8, 6 - s * 5, 0); dot(c, ringing * 30, -5, 5);
+    const s = Math.sin(o.run) * clamp(Math.abs(o.vx) / 150, 0, 1), ringing = o.act > 0 && o.ground ? Math.sin(o.act * 40) * 0.22 * o.act * 2 : 0; const z = o.lag || NIL; c.save(); c.rotate(s * 0.1 + ringing - z.x * 0.05);
+    line(c, 4, -5, -8, -6 + s * 5, 0); line(c, 4, 5, -8, 6 - s * 5, 0); dot(c, ringing * 30 + z.x * 7 + Math.sin(o.t * 1.9) * 0.8, -5 + Math.min(0, z.y) * 2, 5);
     fillP(c, "M-22 -7Q-17 -13 -16 -26Q-15 -46 0 -47Q15 -46 16 -26Q17 -13 22 -7Q0 -1 -22 -7Z"); c.lineWidth = 3; c.beginPath(); c.arc(0, -50, 4.5, 0, TAU); c.stroke();
     holes(c, o, () => { c.lineWidth = 1.5; c.beginPath(); c.moveTo(-17, -14); c.quadraticCurveTo(0, -9, 17, -14); c.stroke(); for (let i = -2; i <= 2; i++) { c.save(); c.translate(i * 6.4, -18.5 + Math.abs(i) * -0.7); c.rotate(0.785); c.fillRect(-1.6, -1.6, 3.2, 3.2); c.restore(); } }); eyes(c, o, 4, -33, 3.6, 10); c.restore();
   },
@@ -52,21 +57,21 @@ export const FORM = {
     holes(c, o, () => { c.lineWidth = 1.2; for (const [x, y] of [[4, -4], [-3, 0], [4, 4], [-10, -4], [-10, 4], [-17, 0]]) { c.beginPath(); c.arc(x, y, 3.6, 1.7, 4.6); c.stroke(); } }); if (o.hole) { c.fillStyle = o.eye; oval(c, 17, -3, 2.6, 3.2); c.fillStyle = o.ink; } c.restore();
   },
   scissors(c, o) {
-    const d = o.dash > 0, w = clamp(Math.abs(o.vx) / 260, 0, 1), op = d ? 0.16 + Math.abs(Math.sin(o.t * 40)) * 0.3 : o.ground ? 0.2 + Math.abs(Math.sin(o.run * 0.8)) * 0.36 * w : 0.5; c.save();
+    const d = o.dash > 0, w = clamp(Math.abs(o.vx) / 260, 0, 1), op = d ? 0.16 + Math.abs(Math.sin(o.t * 40)) * 0.3 : o.ground ? 0.2 + Math.abs(Math.sin(o.run * 0.8)) * 0.4 * w + (o.still > 1 ? Math.max(0, Math.sin(o.t * 2.4)) ** 8 * Math.abs(Math.sin(o.t * 12)) * 0.34 : 0) : 0.5 + Math.sin(o.t * 6) * 0.05; c.save();
     if (d) { c.translate(0, -24); c.rotate(Math.atan2(o.dy, Math.abs(o.dx)) + 1.571 + 3.1416); c.translate(0, 24); }
     c.translate(0, -28); for (const s of [1, -1]) { c.save(); c.rotate(s * op); c.beginPath(); c.moveTo(-3.4 * s, -5); c.quadraticCurveTo(-5 * s, 14, 0.5 * s, 29); c.quadraticCurveTo(6 * s, 12, 4 * s, -5); c.fill(); line(c, 5, 0, -2, -s * 5, -10); c.lineWidth = 4.2; c.beginPath(); c.ellipse(-s * 9.5, -15.5, 6.6, 8.6, -s * 0.5, 0, TAU); c.stroke(); if (o.hole) { c.fillStyle = o.eye; const b = (o.t * 0.31) % 1 > 0.965 ? 0.1 : 1; oval(c, -s * 9 + 1.2, -15.5, 2.5, 4.2 * b); c.fillStyle = o.ink; } c.restore(); }
     holes(c, o, () => { c.fillStyle = "#d9a441"; dot(c, 0, 0, 2.4); }); c.restore();
   },
   moth(c, o) {
-    const fl = o.ground ? 0.35 + Math.sin(o.t * 2) * 0.05 : Math.sin(o.t * (o.fly ? 34 : 15)) * 0.55 + 0.25, b = o.ground ? 0 : Math.sin(o.t * 9) * 2; c.save(); c.translate(0, -24 + b); c.rotate(clamp(o.vx / 1200, -0.3, 0.3));
+    const fl = o.ground ? 0.32 + Math.sin(o.t * 1.7) * 0.2 : Math.sin(o.t * (o.fly ? 34 : 15)) * 0.55 + 0.25, b = o.ground ? 0 : Math.sin(o.t * 9) * 2, zx = (o.lag || NIL).x * 1.8; c.save(); c.translate(0, -24 + b); c.rotate(clamp(o.vx / 1200, -0.3, 0.3));
     for (const s of [-1, 1]) { c.save(); c.scale(s, 1); c.rotate(-fl * 0.85); c.beginPath(); c.moveTo(2, -6); c.bezierCurveTo(12, -27, 34, -29, 37, -18); c.bezierCurveTo(38, -8, 24, 0, 5, 1); c.fill(); c.beginPath(); c.moveTo(3, -1); c.bezierCurveTo(18, 0, 27, 8, 22, 17); c.bezierCurveTo(17, 23, 8, 15, 2, 5); c.fill(); holes(c, o, () => { c.lineWidth = 1.7; c.beginPath(); c.arc(25, -16, 4.4, 0, TAU); c.stroke(); dot(c, 25, -16, 1.6); oval(c, 15, 9, 2.6, 4, -0.6); for (let i = 0; i < 4; i++) dot(c, 12 + i * 5, -23 - (i % 3) * 0.5 + i * 0.4, 0.9); }); c.restore(); }
-    oval(c, 0, 1, 5.6, 15); for (const s of [-1, 1]) { line(c, 1.5, s * 2, -13, s * 7, -22, s * 13, -25); for (let i = 0; i < 3; i++) line(c, 1, s * (6 + i * 2.6), -21 - i * 1.6, s * (9 + i * 2.6), -18.5 - i * 1.6); } if (o.ground) { line(c, 1.8, -3, 12, -6, 24); line(c, 1.8, 3, 12, 6, 24); } eyes(c, o, 0, -8, 2.9, 7); c.restore();
+    oval(c, 0, 1, 5.6, 15); for (const s of [-1, 1]) { line(c, 1.5, s * 2, -13, s * 7 + zx, -22, s * 13 + zx * 2.4, -25 + Math.sin(o.t * 3 + s) * 1.2); for (let i = 0; i < 3; i++) line(c, 1, s * (6 + i * 2.6), -21 - i * 1.6, s * (9 + i * 2.6), -18.5 - i * 1.6); } if (o.ground) { line(c, 1.8, -3, 12, -6, 24); line(c, 1.8, 3, 12, 6, 24); } eyes(c, o, 0, -8, 2.9, 7); c.restore();
   },
   teapot(c, o) {
-    const s = Math.sin(o.run) * clamp(Math.abs(o.vx) / 180, 0, 1), r = o.fly ? Math.sin(o.t * 50) * 0.06 : s * 0.07; c.save(); c.rotate(r); line(c, 4, -7, -5, -8 + s * 4, 0); line(c, 4, 7, -5, 8 - s * 4, 0); oval(c, 0, -20, 20, 17); fillP(c, "M16 -25Q26 -22 28 -38L35 -41L37 -36Q33 -14 14 -13Z"); c.lineWidth = 4; c.beginPath(); c.arc(-20, -23, 9, 1.4, 5.2); c.stroke(); c.save(); c.translate(0, -36 - (o.fly ? Math.abs(Math.sin(o.t * 30)) * 5 : 0)); fillP(c, "M-11 1Q0 -8 11 1Z"); dot(c, 0, -7, 3); c.restore();
+    const s = Math.sin(o.run) * clamp(Math.abs(o.vx) / 180, 0, 1), r = o.fly ? Math.sin(o.t * 50) * 0.06 : s * 0.07; c.save(); c.rotate(r); line(c, 4, -7, -5, -8 + s * 4, 0); line(c, 4, 7, -5, 8 - s * 4, 0); oval(c, 0, -20, 20, 17); fillP(c, "M16 -25Q26 -22 28 -38L35 -41L37 -36Q33 -14 14 -13Z"); c.lineWidth = 4; c.beginPath(); c.arc(-20, -23, 9, 1.4, 5.2); c.stroke(); const z = o.lag || NIL, boil = o.still > 0.6 ? Math.max(0, Math.sin(o.t * 1.6)) ** 4 : 0; c.save(); c.translate(0, -36 + Math.min(0, z.y) * 7 - (o.fly ? Math.abs(Math.sin(o.t * 30)) * 5 : Math.abs(Math.sin(o.t * 24)) * boil * 2.4)); c.rotate(z.x * 0.09 + Math.sin(o.t * 31) * 0.05 * boil); fillP(c, "M-11 1Q0 -8 11 1Z"); dot(c, 0, -7, 3); c.restore();
     holes(c, o, () => { c.lineWidth = 1.2; c.beginPath(); c.moveTo(-17, -14); c.quadraticCurveTo(0, -7, 17, -14); c.stroke(); }); eyes(c, o, 5, -23, 3.6, 10); c.restore();
   },
-  crown(c, o) { const s = Math.sin(o.run) * clamp(Math.abs(o.vx) / 180, 0, 1); leg(c, -5, -14, s * 0.6, 14); leg(c, 5, -14, -s * 0.6, 14); fillP(c, "M-13 -6Q-16 -24 -10 -31H10Q16 -24 13 -6Q0 -1 -13 -6Z"); c.save(); c.translate(0, -31 - Math.abs(s) * 2); if (o.act > 0) c.rotate(0.35); fillP(c, "M-15 0L-18 -20L-9 -11L0 -25L9 -11L18 -20L15 0Z"); holes(c, o, () => { dot(c, -8, -4, 1.7); dot(c, 0, -5, 2.2); dot(c, 8, -4, 1.7); }); dot(c, 0, -26, 2.6); dot(c, -18, -21, 2); dot(c, 18, -21, 2); c.restore(); eyes(c, o, 4, -23, 3.4, 9); },
+  crown(c, o) { const s = Math.sin(o.run) * clamp(Math.abs(o.vx) / 180, 0, 1); leg(c, -5, -14, s * 0.6, 14); leg(c, 5, -14, -s * 0.6, 14); fillP(c, "M-13 -6Q-16 -24 -10 -31H10Q16 -24 13 -6Q0 -1 -13 -6Z"); const z = o.lag || NIL; c.save(); c.translate(z.x * 2.2, -31 - Math.abs(s) * 3 + Math.min(0, z.y) * 9); c.rotate(z.x * 0.1 + Math.sin(o.t * 1.8) * 0.03); if (o.act > 0) c.rotate(0.35); fillP(c, "M-15 0L-18 -20L-9 -11L0 -25L9 -11L18 -20L15 0Z"); holes(c, o, () => { dot(c, -8, -4, 1.7); dot(c, 0, -5, 2.2); dot(c, 8, -4, 1.7); }); dot(c, 0, -26, 2.6); dot(c, -18, -21, 2); dot(c, 18, -21, 2); c.restore(); eyes(c, o, 4, -23, 3.4, 9); },
   wheel(c, o) { c.save(); c.translate(0, -23); c.save(); c.rotate(o.roll || 0); c.lineWidth = 5; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.stroke(); for (let i = 0; i < 8; i++) { c.rotate(TAU / 8); line(c, 2.6, 0, 0, 0, -20); dot(c, 0, -23, 2.4); } c.restore(); dot(c, 0, 0, 9.5); eyes(c, o, 2, 0, 3, 7.5); c.restore(); },
 };
 
@@ -102,10 +107,19 @@ export const FOLK = {
 const frameAt = (c, x, y, w, h) => c.fillRect(x, y - h, w, h);
 
 // ───── things ─────
-export function flame(c, x, y, h, t, a, col = ["#fff6d8", "#ffcf6b", "#ff8a3c"]) {
-  const s = Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.04; c.save(); c.translate(x, y); c.globalAlpha *= a;
-  for (const [k, i] of [[1, 2], [0.7, 1], [0.4, 0]]) { const H = h * k * (1 + s), W = h * 0.34 * k; c.fillStyle = col[i]; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-W * 1.5, -H * 0.1, -W, -H * 0.55, s * W * 3, -H); c.bezierCurveTo(W, -H * 0.55, W * 1.5, -H * 0.1, 0, 0); c.fill(); } c.restore();
+// Fire: three sheets, one inside another. Round at the foot, then it breaks into tongues, each licking at its own speed.
+// The higher up a tongue, the further it leans by o.bend.
+const HOT = ["#fff6d8", "#ffcf6b", "#ff8a3c"], TIPS = { 3: [[-0.52, 0.66], [0.02, 1], [0.5, 0.76]], 2: [[-0.3, 0.74], [0.16, 1]], 1: [[0, 1]] };
+export function fire(c, x, y, h, t, a, col = HOT, o = {}) {
+  const bend = o.bend || 0, seed = o.seed || 0, big = h > 25; c.save(); c.translate(x, y); c.globalAlpha *= a;
+  for (const [k, i, n] of [[1, 2, big ? 3 : 2], [0.7, 1, big ? 2 : 1], [0.42, 0, 1]]) {
+    const H = h * k, W = h * 0.36 * k * (o.wide || 1), sw = (v) => bend * v * v * (0.35 + 0.65 * k) + Math.sin(t * 8.3 - v * 3.4 + seed + i * 0.8) * W * 0.3 * v * v, px = (u, v) => u * W + sw(v), tips = TIPS[n], hs = tips.map(([, q], j) => q * (0.88 + 0.13 * Math.sin(t * (10 + j * 2.7 + i) + seed * 1.7 + j * 2.4) + 0.06 * Math.sin(t * (23 + j * 3.1) + seed + j)));
+    c.fillStyle = col[i]; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(-W * 0.72, 0, px(-1.12, 0.14), -H * 0.16, px(-0.98, 0.36), -H * 0.38);
+    for (let j = 0; j < n; j++) { const [u] = tips[j], v = hs[j], last = j === n - 1, l = j ? (tips[j - 1][0] + u) / 2 : -0.98, r = last ? 0.98 : (u + tips[j + 1][0]) / 2, rv = last ? 0.36 : Math.min(v, hs[j + 1]) * 0.7; c.quadraticCurveTo(px(lerp(l, u, j ? 0.3 : 0.16), v * 0.66), -H * v * 0.68, px(u, v), -H * v); c.quadraticCurveTo(px(lerp(r, u, last ? 0.16 : 0.3), v * 0.66), -H * v * 0.68, px(r, rv), -H * rv); }
+    c.bezierCurveTo(px(1.12, 0.14), -H * 0.16, W * 0.72, 0, 0, 0); c.fill();
+  } c.restore();
 }
+export const flame = (c, x, y, h, t, a, col = HOT, o) => fire(c, x, y, h, t, a, col, o || { seed: x * 0.7 });
 export const THING = {
   candle(c, o) { fillP(c, "M-15 0H15L9 -5H4L3 -13Q8 -16 3 -19L3 -25H12L9 -30H-9L-12 -25H-3L-3 -19Q-8 -16 -3 -13L-4 -5H-9Z"); c.fillStyle = o.lit ? "#f6e3bf" : mix("#f6e3bf", o.ink, 0.55); c.fillRect(-5, -44, 10, 14); c.beginPath(); c.moveTo(-5, -40); c.quadraticCurveTo(-8, -33, -5, -32); c.fill(); c.strokeStyle = o.ink; line(c, 1.5, 0, -44, 0, -48); },
   sconce(c, o) { line(c, 2, 0, -60, 0, -20); c.lineWidth = 3; c.beginPath(); c.arc(0, -4, 17, -0.4, 3.54); c.stroke(); fillP(c, "M-13 2H13L8 13H-8Z"); c.fillStyle = o.lit ? "#f6e3bf" : mix("#f6e3bf", o.ink, 0.55); c.fillRect(-4, -9, 8, 11); },

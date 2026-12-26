@@ -25,7 +25,7 @@ class Boss {
   }
   hit(h) {
     const g = this.g, p = g.player; if (!this.live || this.knows(h)) return; const dmg = h.dmg * HURT[this.size] * (this.soft?.(h) || 1); if (!dmg) { g.sfx("tap"); return; }
-    this.hp -= dmg; this.flash = 0.13; g.stop = Math.max(g.stop, 0.05); g.bump(3 + dmg); g.sfx("hit"); g.burst("scrapink", h.x ?? this.x, h.y ?? this.y, 6);
+    this.hp -= dmg; this.flash = 0.13; g.stop = Math.max(g.stop, 0.05); g.life?.hit(h.x ?? this.x, h.y ?? this.y, dmg, p.face); g.bump(3 + dmg); g.sfx("hit"); g.burst("scrapink", h.x ?? this.x, h.y ?? this.y, 6);
     if (h.kind === "stomp" || (h.kind === "lash" && p.actDir === "down")) { p.vy = -620; p.slipAir = p.dashAir = false; p.jumped = false; } if (h.kind === "cut") p.dashAir = false;
     if (h.kind === "lash" && p.ground) p.vx -= p.face * 120;
     g.ui.boss?.(this.name, Math.max(0, this.hp / this.max)); if (this.hp <= 0) this.end();
