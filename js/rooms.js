@@ -10,13 +10,16 @@ const R = [];
 const room = (id, name, region, x, y, w, h, build, o = {}) => R.push({ id, name, region, x, y, w, h, build, ...o });
 
 // ───────────── The Footlights: walking, the flame, and the one rule ─────────────
-room("F1", "An Empty Stage", "stage", -144, 4, 48, 22, (b) => b
-  .c(3, 3, 45, 15).s(13, 16, 5, 2).s(18, 14, 4, 4).s(38, 11, 10, 11).c(38, 7, 10, 4).s(46, 11, 2, 11)
-  .add("prompter", 9, 18, { say: "wake" }).add("candle", 25, 18, { first: true }).add("prompter", 28, 18, { say: "flame" }).peg("teapot", 33, 18).p(21, 6, 4).add("spark", 23, 6)
+// One screen: the moon has come down across the way out. Up to the cloud as a teapot, down to the winch as a cartwheel.
+room("F1", "An Empty Stage", "stage", -130, 4, 34, 22, (b) => b
+  .c(2, 1, 29, 17).c(31, 14, 3, 4).p(9, 11, 5).p(15, 8, 3)
+  .add("winch", 5, 18).add("moon", 28, 18, { flag: "moon" }).peg("teapot", 12, 18).peg("wheel", 8, 7.2, { hang: true }).peg("crown", 23, 18)
+  .add("prompter", 15, 18, { say: "after", late: "cellar", when2: "had_carp", scene: true }).add("candle", 17, 18).add("spark", 16, 8)
   // under the stage: down like a bell, along like a fish
-  .t(PLUG, 22, 18, 3, 1).c(22, 19, 3, 2).t(INK, 25, 19, 9, 2).c(34, 19, 5, 2).add("knot", 37, 21).add("prompter", 15, 16, { say: "cellar", when: "had_carp" }));
+  .t(PLUG, 19, 18, 3, 1).c(19, 19, 3, 2).t(INK, 22, 19, 5, 2).c(27, 19, 4, 2).add("knot", 29, 21),
+  { scene: "opening", frame: { x: 0, y: 0.6, w: 34, h: 18.75, floor: 18.3 } });
 room("F2", "Small Talk", "stage", -96, 4, 52, 22, (b) => b
-  .c(0, 7, 4, 11).s(0, 11, 3, 7).c(2, 3, 11, 8).c(3, 3, 10, 15).c(13, 17, 9, 1).c(22, 4, 28, 14).c(48, 14, 4, 4)
+  .c(0, 14, 4, 4).c(3, 3, 10, 15).p(4, 15, 3).p(8, 12, 3).c(13, 17, 9, 1).c(22, 4, 28, 14).c(48, 14, 4, 4)
   .add("prompter", 5, 18, { say: "small" }).add("candle", 25, 18).add("prompter", 28, 18, { say: "great" })
   .add("plate", 32, 18, { w: 3, need: 2, flag: "f2plate" }).s(38, 4, 2, 10).add("gate", 38, 14, { w: 2, h: 4, flag: "f2plate" })
   .p(42, 15, 4).p(44, 12, 3).c(13, 9, 4, 4).add("spark", 15, 13));

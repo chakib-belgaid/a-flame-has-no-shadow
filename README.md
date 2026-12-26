@@ -39,6 +39,7 @@ Plain JavaScript modules and one canvas. All the art is drawn in code and all th
 - `js/rooms.js`, `js/story.js`: the 30 rooms and every line of dialogue
 - `js/foes.js`, `js/bosses.js`: everything that bites
 - `js/draw.js`, `js/scenery.js`, `js/render.js`: silhouettes, backdrops, light and cast shadows
+- `js/opening.js`: the first room, painted as a paper lightbox
 - `js/audio.js`: music and effects
 
 ## Checks

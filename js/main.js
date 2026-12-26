@@ -3,7 +3,7 @@ import { Game, SPARKS, SAVE, ROOMS, byId, MAXKNOTS } from "./game.js";
 import { Renderer } from "./render.js";
 import { drawHud } from "./hud.js";
 import { Sound } from "./audio.js";
-import { INTRO, SCENES, OWNERS } from "./story.js";
+import { SCENES, OWNERS } from "./story.js";
 import { FORM, knot } from "./draw.js";
 import { ORDER, FORMS } from "./player.js";
 import { Room } from "./room.js";
@@ -26,7 +26,8 @@ const ui = {
   say(who, text) { $("#say b").textContent = who; $("#say b").hidden = !who; $("#say p").textContent = fill(text); $("#say").classList.add("on"); $("#whisper").classList.remove("on"); talk = { t: performance.now(), auto: 3200 + text.length * 72, next: false }; snd.play("whisper"); },
   done() { return !talk || talk.next || performance.now() - talk.t > talk.auto; },
   hush() { talk = null; $("#say").classList.remove("on"); $("#stand").classList.remove("on"); },
-  whisper(t) { $("#whisper").textContent = fill(t); flash($("#whisper"), 2300 + t.length * 46); },
+  whisper(t) { $("#whisper").textContent = fill(t); $("#whisper").classList.toggle("high", !!g.room?.def.frame); flash($("#whisper"), 2300 + t.length * 46); },
+  caption(t) { if (t) $("#caption").textContent = t; $("#caption").classList.toggle("on", !!t); },
   toast(t) { $("#toast").textContent = fill(t); flash($("#toast"), 2600 + t.length * 34); },
   owe(t) { ui.toast(t); },
   hint(t) { if (t === lastHint) return; lastHint = t; if (t) $("#hint").textContent = fill(t); $("#hint").classList.toggle("on", !!t); },
@@ -64,7 +65,7 @@ const at = (e) => { const b = cv.getBoundingClientRect(); return [((e.clientX - 
 let finger = null;
 addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") setDevice("touch"); }, true);
 cv.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && finger !== e.pointerId) return; if (e.pointerType !== "touch" && !e.movementX && !e.movementY) return; if (e.pointerType === "mouse") setDevice("keys"); [i.aim.x, i.aim.y] = at(e); i.aim.t = e.pointerType === "touch" ? 0.3 : 0.22; });
-cv.addEventListener("pointerdown", (e) => { snd.start(); cv.focus({ preventScroll: true }); if (g.mode !== "play") return; if (advance()) return; if (e.pointerType === "touch") { setDevice("touch"); finger = e.pointerId; [i.aim.x, i.aim.y] = at(e); i.aim.t = 0.3; if (g.near) i.borrowP = true; else tapT = performance.now(); return; } if (e.button === 2) { i.slipP = true; return; } i.actP = i.borrowP = true; });
+cv.addEventListener("pointerdown", (e) => { snd.start(); cv.focus({ preventScroll: true }); if (g.mode !== "play") return; if (advance()) return; if (e.pointerType === "touch") { setDevice("touch"); finger = e.pointerId; [i.aim.x, i.aim.y] = at(e); i.aim.t = 0.3; if (g.near) i.borrowP = true; else tapT = performance.now(); if (g.overture) i.actP = true; return; } if (e.button === 2) { i.slipP = true; return; } i.actP = i.borrowP = true; });
 let tapT = 0; addEventListener("pointerup", (e) => { if (e.pointerId === finger) { finger = null; if (performance.now() - tapT < 260 && g.near) i.borrowP = true; } });
 cv.addEventListener("contextmenu", (e) => e.preventDefault()); cv.addEventListener("wheel", (e) => { if (g.mode === "play" && Math.abs(e.deltaY) > 4 && performance.now() - wheelT > 130) { wheelT = performance.now(); i.cycle = Math.sign(e.deltaY); } }, { passive: true }); let wheelT = 0;
 $("#say").addEventListener("pointerdown", (e) => { e.preventDefault(); advance(); });
@@ -84,7 +85,7 @@ $("#pGo").onclick = resume; $("#pMap").onclick = () => { show("#pause", false); 
 $("#tHow").onclick = () => { snd.start(); $("#title").hidden = true; pause(true); };
 let sure = false; $("#tNew").onclick = () => { snd.start(); if (!$("#tCont").hidden && !sure) { sure = true; $("#tNew").textContent = "Erase and begin again?"; return; } opening(); };
 $("#tCont").onclick = () => { snd.start(); const d = g.peek() || hot; $("#title").hidden = true; g.load(d); playing(); };
-async function opening() { $("#title").hidden = true; show("#intro", true); g.mode = "intro"; const p = $("#intro p"); let skip = null; const nap = (ms) => new Promise((r) => { const t = setTimeout(r, ms); skip = () => { clearTimeout(t); r(); }; }); const tap = () => skip?.(); $("#intro").addEventListener("pointerdown", tap); addEventListener("keydown", tap); for (const l of INTRO) { p.textContent = l; await nap(60); p.classList.add("on"); await nap(1400 + l.length * 48); p.classList.remove("on"); await nap(700); } $("#intro").removeEventListener("pointerdown", tap); removeEventListener("keydown", tap); show("#intro", false); g.begin(); g.kind = prefs.kind; playing(); }
+function opening() { $("#title").hidden = true; g.begin(); g.kind = prefs.kind; playing(); }
 async function ending() { stage.classList.remove("play"); show("#touch", false); show("#end", true); const p = $("#endline"); let skip = null; const nap = (ms) => new Promise((r) => { const t = setTimeout(r, ms); skip = () => { clearTimeout(t); r(); }; }); const tap = () => skip?.(); $("#end").addEventListener("pointerdown", tap); p.className = ""; for (const l of [...SCENES.ending, SCENES.last, SCENES.owed]) { p.textContent = l; p.classList.toggle("big", l === SCENES.last); await nap(120); p.classList.add("on"); await nap(2600 + l.length * 56); if (l !== SCENES.owed) { p.classList.remove("on"); await nap(1400); } } $("#end").removeEventListener("pointerdown", tap); $("#end .menu").hidden = false; }
 $("#eGo").onclick = () => { show("#end", false); $("#end .menu").hidden = true; g.dawn = 0; g.black = 0; snd.mood(null); g.respawn(); playing(); };
 const opt = (id, k, def, fn) => { const e = $(id), box = e.type === "checkbox"; const v = prefs[k] ?? def; if (box) e.checked = v; else e.value = v; fn(v); e.oninput = () => { prefs[k] = box ? e.checked : +e.value; fn(prefs[k]); keep(); }; };

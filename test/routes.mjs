@@ -4,9 +4,9 @@ import { plan } from "./planner.mjs";
 // [room, from, goal, options, note, form at the start]
 // tied: remembered shapes. met: owners met so far (hare 1, umbrella 2, bell 3, carp 4, scissors 5, moth 6). ink: true = plain Ink may pass.
 export const ROUTES = [
-  ["F1", [6, 18], [33, 14, 3, 4], { ink: true }, "walking and the flame"], ["F1", [30, 18], [46, 7, 2, 4], {}, "teapot"],
-  ["F1", [23, 18], [22, 19, 3, 2], { tied: ["bell", "carp"], met: 4 }, "KNOT: down through the stage"], ["F1", [23, 21], [35, 19, 4, 2], { tied: ["bell", "carp"], met: 4 }, "KNOT: along the ink"], ["F1", [37, 21], [19, 13, 6, 3], { tied: ["bell", "carp"], met: 4, cut: true }, "and out again"],
-  ["F2", [1, 11], [30, 15, 3, 3], { ink: true }, "sizes"], ["F2", [30, 18], [50, 14, 2, 4], { ink: true, open: "all" }],
+  ["F1", [9, 18], [9, 9.4, 5, 1.6], { land: true }, "teapot up to the cloud"], ["F1", [9, 18], [15, 6.4, 3, 1.6], { land: true }, "spark"], ["F1", [9, 18], [32, 14, 2, 4], { ink: true, flags: { moon: true } }, "out, once the moon is up"],
+  ["F1", [17, 18], [19, 19, 3, 2], { tied: ["bell", "carp"], met: 4, flags: { moon: true } }, "KNOT: down through the stage"], ["F1", [20, 21], [27, 19, 4, 2], { tied: ["bell", "carp"], met: 4, flags: { moon: true } }, "KNOT: along the ink"], ["F1", [29, 21], [17, 14, 7, 3], { tied: ["bell", "carp"], met: 4, cut: true, flags: { moon: true } }, "and out again"],
+  ["F2", [1, 18], [30, 15, 3, 3], { ink: true }, "sizes"], ["F2", [30, 18], [50, 14, 2, 4], { ink: true, open: "all" }],
   ["F3", [1, 18], [42, 14, 2, 4], { ink: true }, "first fights"], ["F3", [25, 20.9], [38, 14, 4, 4], { met: 5 }, "up through the paper"], ["F3", [24, 18], [30, 8, 5, 4], { tied: ["hare"] }, "spark"],
   ["T1", [20, 22], [0, 0, 2, 3], {}, "to the orchard"], ["T1", [46, 22], [46, 0, 6, 1], { tied: ["hare"], met: 1 }, "to the roofs"], ["T1", [31, 22], [30, 24, 4, 2], { tied: ["bell"], met: 3 }, "down to the ink"],
   ["O1", [43, 25], [11, 22, 7, 3], { land: true }, "roll over the pins"], ["O1", [14, 25], [0, 13, 2, 3], {}, "up and out"], ["O1", [12, 25], [30, 22, 12, 3], { land: true }, "back again"], ["O1", [40, 25], [35, 7, 4, 3], { tied: ["hare"] }, "spark"],

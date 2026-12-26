@@ -11,6 +11,7 @@ export class Room {
     for (const i of this.t.keys()) if (BREAKS.has(this.t[i]) && broken.has(this.id + ":" + i)) this.t[i] = EMPTY;
     for (const p of this.props) if (p.type === "gate" && p.flag && flags[p.flag]) p.open = true;
     for (const p of this.props) if (p.type === "gate") this.fill(p.open ? (p.ink ? INK : EMPTY) : GATE, p.x, p.y, p.w, p.h);
+    for (const p of this.props) if (p.type === "moon") this.moon(p, !flags[p.flag]);
     this.t.forEach((v, i) => { if (v === LACE || v === GLOOM) this.glow.set(i, 0); });
   }
   idx(x, y) { return y * this.w + x; }
@@ -25,6 +26,8 @@ export class Room {
   // Ink, or a pin standing in it.
   wet(x, y) { const t = this.tile(x, y); return t === INK || (t === PIN && (this.tile(x, y - 1) === INK || this.tile(x, y + 1) === INK)); }
   fill(t, x, y, w, h) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < this.w && j < this.h) this.t[j * this.w + i] = t; }
+  // A fallen moon, as near round as tiles get. The far side is sealed against the wall.
+  moon(p, down) { for (const [y, x0, x1] of [[-6, -1, 0], [-5, -2, 1], [-4, -3, 2], [-3, -3, 2], [-2, -2, 2], [-1, -1, 2]]) this.fill(down ? GATE : EMPTY, p.x + x0, p.y + y, x1 - x0 + 1, 1); }
   lit(x, y) { return (this.glow.get(this.idx(x, y)) || 0) > 0.42; }
   gloomSolid(x, y) { return (this.glow.get(this.idx(clamp(x, 0, this.w - 1), clamp(y, 0, this.h - 1))) || 0) < 0.5; }
   // Lace is firm where light falls. Gloom is firm where it doesn't.

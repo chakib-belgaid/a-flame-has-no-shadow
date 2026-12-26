@@ -5,10 +5,19 @@ export const INTRO = [
   "Every evening the Lamp turned, and every shadow in Tallow turned with it.",
   "Then somebody put it out.",
 ];
+// The first scene, a few words at a time. The hints only come if you stand about.
+export const STAGE = {
+  goal: ["Psst. You're on. The moon's come down, and nobody's awake to put it back.", "{move} to walk. {jump} to jump. That flame seems to be with you. {aim}.", "Light a thing up and {borrow}. You'll be that instead."],
+  slips: ["Bless you, but it slips. That winch wants something with more roll in it."],
+  crown: ["Very grand. Moons don't bow, though."],
+  tea: ["There's a good head of steam in that teapot. {borrow}, then hold {jump}."],
+  wheel: ["See the cartwheel, up over the cloud? It's never sat still in its life."],
+  winch: ["The winch, dear. That big wheel. Get in and roll."],
+  up: ["There. Now it's evening.", "And now I can see you. I know every shadow in this town by its feet, and I don't know yours. Who do you belong to?", "A shadow with nobody and a flame with no candle. What a pair of strays. Town's that way."],
+};
 // Lines whispered from the prompt box under the stage. {move} and friends become the right keys for the device.
 export const SAY = {
-  wake: ["Psst. You're on.", "{move} to walk. {jump} to jump. Go on, nobody's watching. Nobody's awake.", "I know every shadow in this town by its feet, and I don't know yours. Who do you belong to?"],
-  flame: ["And there's a flame with no candle. What a pair of strays.", "{aim}. Leave it be and it goes where you go.", "Now bring the flame to that teapot and {borrow}.", "It stays when you go. You've nowhere to keep it."],
+  after: ["You again. Moon's still up, look.", "Town's that way. Mind the pins."],
   small: ["Send the flame far off and you'll go small.", "The farther the flame, the smaller the shadow. Mice manage it."],
   great: ["Now fetch it close. Right up against you.", "The nearer the flame, the greater the shadow. That plate wants somebody heavy."],
   lace: ["That bridge is lace. It only holds where there's light on it."],
