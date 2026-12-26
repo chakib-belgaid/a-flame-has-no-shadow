@@ -3,7 +3,7 @@ import { TAU, damp, rgba, mix, clamp } from "./util.js";
 import { FORM, flame, dot, knot } from "./draw.js";
 import { STEAM } from "./player.js";
 export function drawHud(r, g, dt) {
-  const c = r.c, v = g.view, p = g.player, t = r.t, ink = "#14070c", paper = "#fbe6bd"; if (g.mode !== "play" || g.black) return; const S = v.touch ? 1.15 : 1; c.save(); c.setTransform(r.s, 0, 0, r.s, 0, 0); c.scale(S, S);
+  const c = r.c, v = g.view, p = g.player, t = r.t, ink = "#14070c", paper = "#fbe6bd"; if (g.mode !== "play" || g.black || g.curtain > 0.3) return; const S = v.touch ? 1.15 : 1; c.save(); c.setTransform(r.s, 0, 0, r.s, 0, 0); c.scale(S, S);
   for (let i = 0; i < p.max; i++) { const x = 34 + i * 27, y = 50; c.fillStyle = ink; c.beginPath(); c.roundRect(x - 9, y - 10, 18, 16, 3); c.fill(); c.fillStyle = i < p.hp ? "#f6e3bf" : mix("#f6e3bf", ink, 0.72); c.fillRect(x - 5.5, y - 13, 11, 14); if (i < p.hp) flame(c, x, y - 13, 21 + (i === p.hp - 1 ? Math.sin(t * 8) * 2 : 0), t + i, 1); else { c.strokeStyle = ink; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y - 13); c.lineTo(x, y - 18); c.stroke(); } }
   // one rule, three sizes
   const y0 = 92; c.fillStyle = rgba(ink, 0.72); c.beginPath(); c.roundRect(20, y0 - 20, 88, 46, 3); c.fill(); [12, 21, 36].forEach((h, i) => { const x = [34, 54, 84][i], on = p.size === i; c.fillStyle = on ? "#ffc36b" : rgba(paper, 0.32); c.save(); c.translate(x, y0 + 21); c.scale(h / 54, h / 54); FORM.ink(c, { ink: c.fillStyle, hole: on ? ink : null, eye: ink, t: 0.3, run: 0, vx: 0, vy: 0, act: 0, ground: true }); c.restore(); });

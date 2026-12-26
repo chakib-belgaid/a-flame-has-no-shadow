@@ -4,14 +4,22 @@ import { EMPTY, SOLID, PLASTER, GATE, INK, PLAT, PAPER, CARD, CRUMB, PLUG } from
 import { Room } from "./room.js";
 import { ROOMS, byId, roomAt, REGIONS } from "./rooms.js";
 import { newPlayer, stepPlayer, setForm, setSize, box, FORMS, SIZES, ORDER, FLIGHT, free } from "./player.js";
-import { SAY, OWNERS, LOANS, SCENES, HINT, KNOT } from "./story.js";
+import { SAY, OWNERS, LOANS, SCENES, HINT, KNOT, INTRO, STAGE } from "./story.js";
 import { makeFoe, stepFoe, guard } from "./foes.js";
 import { makeBoss } from "./bosses.js";
 
 export const SAVE = "flame.save.2", MAXKNOTS = 5;
 const PAID = { moth: "ret1", scissors: "ret2", carp: "ret3", bell: "ret4", umbrella: "ret5", hare: "ret6" };
 export const REACH = 224; // how far away a shape can hang and still be borrowed
-const HOMEOFF = { x: -58, y: -104 };
+const HOMEOFF = { x: -58, y: -104 }, START = { room: "F1", x: 9, y: 18 };
+// The first room was rebuilt in version 3, so older saves have their things moved to where they are now.
+const MOVED = { "F1.candle.25.18": "F1.candle.17.18", "F1.spark.23.6": "F1.spark.16.8", "F1.knot.37.21": "F1.knot.29.21" };
+export function modern(d) {
+  if (!d || d.v >= 3) return d; const move = (l) => (l || []).map((id) => MOVED[id] || id), o = { ...d, v: 3, flags: { ...d.flags } };
+  o.candles = move(d.candles); o.sparks = move(d.sparks); o.knots = move(d.knots); o.broken = (d.broken || []).filter((b) => !b.startsWith("F1:")); delete o.flags.nowisp;
+  if ((d.seen || []).some((r) => r !== "F1")) o.flags.moon = o.flags.moonsaid = true;
+  if (d.spot?.room === "F1") o.spot = o.candles.includes("F1.candle.17.18") ? { room: "F1", x: 17, y: 18 } : { ...START }; return o;
+}
 export class Game {
   constructor(ui, sound) {
     this.ui = ui; this.sound = sound; this.time = 0; this.mode = "title"; this.rand = rng(7);
@@ -19,20 +27,31 @@ export class Game {
   }
   reset() {
     this.flags = {}; this.broken = new Set(); this.sparks = new Set(); this.seen = new Set(); this.candles = new Set(); this.owed = []; this.knots = new Set(); this.tied = []; this.loose = null; this.looseRoom = "";
-    this.motes = 0; this.deaths = 0; this.played = 0; this.spot = { room: "F1", x: 6, y: 18 };
+    this.motes = 0; this.deaths = 0; this.played = 0; this.spot = { ...START }; this.curtain = 0; this.parting = false; this.overture = null;
     this.hits = []; this.shots = []; this.parts = []; this.shake = 0; this.stop = 0; this.fade = 1; this.fadeTo = 0; this.script = null; this.safe = false; this.slow = 1; this.hintT = 0;
     this.wisp = { x: 0, y: 0, vx: 0, vy: 0, ox: HOMEOFF.x, oy: HOMEOFF.y, dim: 0, glow: 1, held: null, hide: false, trail: [] };
-    this.player = newPlayer(6 * T, 18 * T); this.cam = { x: 0, y: 0 }; this.boss = null; this.dead = 0; this.gift = false; this.lastRegion = null; this.falseFlame = null; this.near = null; this.town = 0;
+    this.player = newPlayer(9.5 * T, 18 * T); this.cam = { x: 0, y: 0 }; this.boss = null; this.dead = 0; this.gift = false; this.lastRegion = null; this.falseFlame = null; this.near = null; this.town = 0;
   }
   // --- saving ---
-  pack() { return { v: 2, flags: this.flags, broken: [...this.broken], sparks: [...this.sparks], seen: [...this.seen], candles: [...this.candles], knots: [...this.knots], tied: this.tied, owed: this.owed, spot: this.spot, deaths: this.deaths, played: Math.round(this.played), gift: this.gift }; }
+  pack() { return { v: 3, flags: this.flags, broken: [...this.broken], sparks: [...this.sparks], seen: [...this.seen], candles: [...this.candles], knots: [...this.knots], tied: this.tied, owed: this.owed, spot: this.spot, deaths: this.deaths, played: Math.round(this.played), gift: this.gift }; }
   save() { try { this.store?.setItem(SAVE, JSON.stringify(this.pack())); this.ui.saved?.(); } catch {} }
   peek() { try { return JSON.parse(this.store?.getItem(SAVE) || "null"); } catch { return null; } }
   load(d) {
-    this.reset(); this.flags = d.flags || {}; for (const k of ["broken", "sparks", "seen", "candles", "knots"]) this[k] = new Set(d[k] || []);
+    d = modern(d); this.reset(); this.flags = d.flags || {}; for (const k of ["broken", "sparks", "seen", "candles", "knots"]) this[k] = new Set(d[k] || []);
     this.tied = (d.tied || []).filter((f) => FORMS[f]).slice(0, this.knots.size); this.owed = d.owed || []; this.spot = d.spot; this.deaths = d.deaths || 0; this.played = d.played || 0; this.gift = !!(d.gift || this.flags.gift); this.black = 0; this.lent = null; this.respawn();
   }
-  begin() { this.reset(); this.mode = "play"; this.enter("F1", 6 * T, 18 * T); this.wisp.hide = true; this.flags.nowisp = true; }
+  begin() { // the flame is yours before the curtain goes up, and so are your feet
+    this.reset(); this.mode = "play"; this.lastRegion = "stage"; this.sound.region?.("stage"); this.enter(START.room, (START.x + 0.5) * T, START.y * T - 0.01); this.fade = 1; this.fadeTo = 0;
+    this.curtain = 1; this.overture = { n: 0, t: 0.7, age: 0, on: false }; const w = this.wisp; w.ox = 222; w.oy = -280; w.x = this.player.x + w.ox; w.y = this.player.y - 27 + w.oy; // it starts out in the lamp sewn on the curtain
+  }
+  stepOverture(dt) { // three lines in front of the curtain; any button hurries them along
+    if (this.parting) { this.curtain -= dt / 2.2; if (this.curtain <= 0) { this.curtain = 0; this.parting = false; this.overture = null; } return; }
+    const o = this.overture, i = this.inp, skip = o.on && o.age > 0.35 && (i.jumpP || i.actP || i.borrowP || i.slipP || i.cycle); o.t -= dt; o.age += dt; if (o.t > 0 && !skip) return;
+    if (o.on) { o.on = false; o.n++; o.t = 0.4; this.ui.caption?.(""); if (o.n >= INTRO.length) { this.sfx("curtain"); this.parting = true; const w = this.wisp; if (w.ox === 222 && w.oy === -280) { w.ox = 150; w.oy = -120; } } } else { o.on = true; o.age = 0; o.t = 1.1 + INTRO[o.n].length * 0.042; this.ui.caption?.(INTRO[o.n]); }
+  }
+  // for checks: straight past the curtain
+  skipIntro() { this.endOverture(); this.fade = 0; return this; }
+  endOverture() { this.curtain = 0; this.parting = false; this.overture = null; this.ui.caption?.(""); }
   get maxHp() { return 4 + Math.floor(this.sparks.size / 5); }
   // --- what the Shadow can be right now: itself, whatever is tied in a knot, and one thing in hand ---
   get owned() { return this.gift ? ORDER : ["ink", ...this.tied, ...(this.loose ? [this.loose] : [])]; }
@@ -58,14 +77,14 @@ export class Game {
   }
   respawn() {
     this.player.hp = this.player.max = this.maxHp; this.mode = "play"; const s = this.spot; this.dead = 0; this.loose = null; this.player.form = "ink"; this.player.stun = 0; this.player.inv = 1; this.player.vx = this.player.vy = 0;
-    this.wisp.dim = 0; this.wisp.hide = !!this.flags.nowisp; this.wisp.held = null; this.script = null; this.slow = 1; this.ui.hush?.(); this.player.size = this.player.want = 1; this.player.w = 26; this.player.h = 48;
+    this.wisp.dim = 0; this.wisp.hide = false; if (this.overture) this.endOverture(); this.wisp.held = null; this.script = null; this.slow = 1; this.ui.hush?.(); this.player.size = this.player.want = 1; this.player.w = 26; this.player.h = 48;
     this.enter(s.room, (s.x + 0.5) * T, s.y * T - 0.01, true);
   }
   // --- rooms ---
   enter(id, x, y, fresh) {
     const p = this.player, r = (this.room = new Room(byId[id], this.broken, this.flags));
     this.seen.add(id); this.hits = []; this.shots = []; this.parts = []; this.boss = null; this.falseFlame = null; this.ui.boss?.(null); this.sound.mood?.(null); this.rising = null;
-    p.x = x; p.y = y; p.sx = x; p.sy = y; p.mover = null; p.swim = false; p.fallFrom = y; p.glide = p.fly = false;
+    p.x = x; p.y = y; p.sx = x; p.sy = y; p.mover = p.belt = null; p.swim = false; p.fallFrom = y; p.glide = p.fly = false;
     if (fresh || !free(this, p, p.x, p.y, p.w, p.h)) this.unstick(p);
     this.foes = r.foes.filter((f) => !(this.flags["boss_" + r.id])).map((f, i) => makeFoe(f, i));
     if (r.id === "I2" && !this.flags.carp) this.foes = this.foes.filter((f) => f.kind !== "nib");
@@ -167,7 +186,9 @@ export class Game {
     if (q.type === "thread" && f[q.id]) { q.cut = q.down = true; q.by = q.ly * T; this.room.fill(14, q.x, q.ly, q.bw, q.bh); }
     if (q.type === "rising" && !f[q.flag]) q.on = false;
     if (q.type === "plate") q.down = !!f[q.flag];
-    if (q.type === "prompter") { q.n = 0; q.wait = 0; }
+    if (q.type === "prompter") { q.n = 0; q.wait = 0; q.idle = 0; q.told = new Set(); if (q.scene) q.wait = 3.8; q.line = []; if (q.late && f[q.when2]) q.say = q.late; }
+    if (q.type === "moon") { q.up = !!f[q.flag]; q.k = q.lit = q.up ? 1 : 0; q.wince = q.peep = 0; }
+    if (q.type === "winch") { q.v = q.rot = q.tried = 0; }
     if (q.type === "boss" && q.kind === "snuffer" && f.end) q.gone = true;
   }
   setGate(q, open) { if (q.open === open) return; q.open = open; this.room.fill(open ? (q.ink ? INK : EMPTY) : GATE, q.x, q.y, q.w, q.h); this.sfx("gate"); this.bump(4); }
@@ -175,7 +196,6 @@ export class Game {
   flag(k) { if (this.flags[k]) return; this.flags[k] = true; for (const q of this.room.props) if (q.type === "gate" && q.flag === k) this.setGate(q, true); this.save(); }
   stepProps(dt) {
     const p = this.player, w = this.wisp, i = this.inp, r = this.room; this.near = null; let hint = "";
-    if (this.flags.nowisp && (r.id !== "F1" || p.x > 15 * T)) this.meetWisp(); // however fast you run, the flame finds you
     const ax = this.cam.x + i.aim.x / this.view.zoom, ay = this.cam.y + i.aim.y / this.view.zoom, wd = (q, up = 26, reach) => (w.hide || w.dim > 0 ? 9999 : Math.min(dist(w.x, w.y, q.px, q.py - up), reach && i.borrowP && i.aim.t > 0 ? dist(ax, ay, q.px, q.py - up) : 9999)), pd = (q) => Math.hypot(p.x - q.px, (p.y - q.py) * 1.1);
     // several shapes can hang side by side: the flame picks the nearest
     let peg = null, pegD = 105; for (const q of r.props) if (q.type === "loan") { q.live = this.hangs(q.form) && !(q.after && !r.props.find((o) => o.type === "owner" && o.who === q.form)?.gone); const d = q.live && pd(q) < REACH ? wd(q, 18, true) : 9999; if (d < pegD) { pegD = d; peg = q; } }
@@ -211,9 +231,12 @@ export class Game {
       } else if (q.type === "return" && !q.done) {
         if (pd(q) < 130 && p.form !== q.who) hint = hint || HINT.wear(FORMS[q.who].name);
         else if (pd(q) < 130) { this.near = q; hint = HINT.giveback; if (i.borrowP || i.upP) { i.borrowP = i.actP = i.upP = false; this.giveBack(q); } }
+      } else if (q.type === "winch") { this.stepWinch(q, dt);
+      } else if (q.type === "moon") { q.lit = damp(q.lit, q.up ? 1 : 0, 1.1, dt); q.wince = Math.max(0, q.wince - dt); q.peep = damp(q.peep, q.k > 0.004 ? 1 : 0, 5, dt);
+      } else if (q.type === "prompter" && q.scene && !this.flags.moonsaid) { this.stepScene(q, dt);
       } else if (q.type === "prompter") {
         if (pd(q) < 105 && !this.script && !this.boss?.live && !this.dead) {
-          if (q.wait <= 0 && q.n < SAY[q.say].length) { this.ui.whisper?.(SAY[q.say][q.n]); q.wait = 2.2 + SAY[q.say][q.n].length * 0.045; q.n++; if (q.say === "wake" && q.n === 3) this.meetWisp(); this.sfx("whisper"); }
+          if (q.wait <= 0 && q.n < SAY[q.say].length) { this.ui.whisper?.(SAY[q.say][q.n]); q.wait = 2.2 + SAY[q.say][q.n].length * 0.045; q.n++; this.sfx("whisper"); }
           else if (q.n >= SAY[q.say].length && i.upP) q.n = 0;
           q.open = damp(q.open || 0, 1, 8, dt);
         } else q.open = damp(q.open || 0, 0, 5, dt);
@@ -240,7 +263,27 @@ export class Game {
     if (first && LOANS[form]) this.ui.learn?.(LOANS[form].name, LOANS[form].learn); else if (how === "loose" && this.knots.size && !this.flags.askedKnot) { this.flags.askedKnot = true; this.ui.whisper?.(KNOT.full); }
   }
   unstickIf(p) { if (!free(this, p, p.x, p.y, p.w, p.h)) this.unstick(p); }
-  meetWisp() { if (!this.flags.nowisp) return; delete this.flags.nowisp; const w = this.wisp, p = this.player; w.hide = false; w.x = p.x + 420; w.y = p.y - 330; this.sfx("candle"); this.burst("spark", w.x, w.y, 20); }
+  // --- the first scene: a winch, and a moon on the other end of the rope ---
+  stepWinch(q, dt) {
+    const p = this.player, m = this.room.props.find((o) => o.type === "moon"), roll = p.form === "wheel"; p.belt = null; q.rot += q.v * dt / 58; if (m.up) { q.v = damp(q.v, 0, 1.6, dt); return; }
+    const on = p.ground && Math.abs(p.y - q.py) < 8 && Math.abs(p.x - q.px) < 46, k0 = m.k, v = on ? Math.abs(p.vx) : 0; if (on) { if (roll && !q.on) this.sfx("plate"); p.belt = { x: q.px, hold: roll }; } q.on = on && roll;
+    if (on && roll) m.k = Math.min(1, m.k + clamp(v / FORMS.wheel.run[p.size], 0, 1) ** 1.4 * dt / 3.4); else if (on && v > 60 && !(q.slip > 0)) { m.k += dt * 0.11; q.tried += dt; if (m.k >= 0.1) { q.slip = 0.75; this.sfx("slips"); this.burst("dust", q.px, q.py, 5); } } else m.k = Math.max(0, m.k - dt * 0.34); // feet get it off the floor, then it runs away with them
+    q.slip = Math.max(0, (q.slip || 0) - dt); p.vx *= q.slip > 0.6 ? 0.8 : 1;
+    q.v = m.k < k0 ? -900 * (on ? 0.4 : 1) : damp(q.v, on ? p.vx : 0, 12, dt); const n = Math.floor(m.k * 17); if (n > Math.floor(k0 * 17)) this.sfx("winch", n); // it's a music box, near enough
+    if (k0 > 0 && m.k === 0) { m.wince = 0.7; this.bump(k0 > 0.02 ? 4 : 2); this.sfx("thud"); this.burst("dust", m.px - 16, m.py, 7); } if (m.k >= 1) this.moonUp(m, q);
+  }
+  moonUp(m, q) {
+    m.up = true; this.player.belt = null; this.player.vx = 0; this.cut(function* () { yield 1.9; }); // hold still and look
+    this.room.moon(m, false); this.flag(m.flag); this.sfx("moonrise"); this.bump(5); this.burst("spark", m.px - 3 * T, 5.7 * T, 34); this.burst("spark", q.px, q.py - 50, 12);
+    this.ui.region?.(REGIONS.stage, this.room.name);
+  }
+  // The Prompter says as much as you need and no more.
+  stepScene(q, dt) {
+    const p = this.player, r = this.room, m = r.props.find((o) => o.type === "moon"), w = r.props.find((o) => o.type === "winch"), wore = (f) => this.flags["wore_" + f], tell = (k, now) => { if (q.told.has(k)) return; q.told.add(k); if (now) q.line = []; q.line.push(...STAGE[k]); q.idle = 0; };
+    q.open = damp(q.open || 0, 1, 4, dt); if (this.curtain > 0) { q.wait = 0.5; return; } tell("goal");
+    if (m.up) { if (!q.told.has("up")) { tell("up", true); q.wait = 4.2; } } else { if (w.tried > 0.3) tell("slips", true); if (p.form === "crown") tell("crown", true); if (q.idle > 16) tell(!wore("teapot") ? "tea" : !wore("wheel") ? "wheel" : "winch"); if (q.idle > 45) { q.told.delete("tea"); q.told.delete("wheel"); q.told.delete("winch"); } }
+    q.wait -= dt; if (q.wait > 0) return; if (q.line.length) { const l = q.line.shift(); this.ui.whisper?.(l); this.sfx("whisper"); q.wait = 2.1 + l.length * 0.045; } else { q.idle += dt; if (m.up && q.told.has("up")) { this.flags.moonsaid = true; this.save(); } }
+  }
   borrow(q) {
     const O = OWNERS[q.who], g = this, p = this.player;
     this.cut(function* () {
@@ -293,13 +336,13 @@ export class Game {
     if (this.stop > 0) { this.stop -= dt; return; }
     if (this.dead) { this.dead -= dt; this.stepParts(dt); if (this.dead <= 0) { this.dead = 0; this.ui.boss?.(null); this.sound.mood?.(null); this.respawn(); } return; }
     if (this.pin) { this.pin -= dt; if (this.pin <= 0) { this.pin = 0; this.fadeTo = 0; p.x = p.sx; p.y = p.sy; p.vx = p.vy = 0; p.slam = false; p.dash = p.slip = 0; this.unstickIf(p); } this.stepWisp(dt); return; }
-    this.runScript(dt);
+    this.runScript(dt); if (this.overture) this.stepOverture(dt);
     const r = this.room, locked = !!this.script; r.tickMovers(this.time); if (r.echo > 0) r.echo -= dt;
     this.stepWisp(dt); this.shineRoom(dt);
     if (i.pick != null && !locked) { const f = typeof i.pick === "number" ? this.owned[i.pick] : i.pick; if (f && this.owned.includes(f)) setForm(this, p, p.form === f ? "ink" : f); } i.pick = null;
     if (i.knotP) { i.knotP = false; if (!locked && !this.gift) this.ui.knots?.(this.loose); }
     if (i.cycle && !locked) { const n = this.owned.length, at = Math.max(0, this.owned.indexOf(p.form)); if (n > 1) setForm(this, p, this.owned[(at + i.cycle + n) % n]); } i.cycle = 0;
-    if (!locked) this.stepProps(dt); else { this.ui.hint?.(""); for (const q of r.props) { q.t += dt; if (q.rise) q.rise += dt; if (q.type === "gate") q.k = clamp((q.k ?? 0) + (q.open ? 2.2 : -5) * dt, 0, 1); } }
+    if (!locked && !(this.curtain > 0.6)) this.stepProps(dt); else { p.belt = null; this.ui.hint?.(""); for (const q of r.props) { q.t += dt; if (q.rise) q.rise += dt; if (q.type === "gate") q.k = clamp((q.k ?? 0) + (q.open ? 2.2 : -5) * dt, 0, 1); } }
     if (this.script && !locked) return; // a scene has just begun
     const held = locked && !this.free;
     stepPlayer(this, p, held ? QUIET : i, dt);
@@ -362,6 +405,7 @@ export class Game {
   }
   camGoal() {
     const v = this.view, r = this.room, p = this.player, vw = v.w / v.zoom, vh = v.h / v.zoom - (v.lift || 0), W = r.w * T, H = r.h * T; // lift: thumbs cover the bottom of a phone
+    const f = r.def.frame; if (f && p.y < f.floor * T) { const w = f.w * T, h = f.h * T, x = w > vw ? clamp(p.x + p.face * 26 - vw / 2, f.x * T, f.x * T + w - vw) : f.x * T + (w - vw) / 2; return { x, y: h > vh ? clamp(p.y - 40 - vh * 0.54, f.y * T, f.y * T + h - vh) : f.y * T + (h - vh) }; } // a room that is one picture
     const look = clamp((this.wisp.x - p.x) * 0.1, -50, 50) + p.face * 26, ly = p.swim ? 0 : clamp(p.vy * 0.09, -20, 90);
     let x = p.x + look - vw / 2, y = p.y - 40 + ly - vh * 0.54;
     x = W > vw ? clamp(x, 0, W - vw) : (W - vw) / 2; y = H > vh ? clamp(y, 0, H - vh) : (H - vh) / 2; return { x, y };

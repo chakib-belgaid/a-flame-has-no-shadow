@@ -25,7 +25,7 @@ export function newPlayer(x, y) {
     x, y, vx: 0, vy: 0, w: 26, h: 48, face: 1, form: "ink", size: 1, want: 1, ground: false, coyote: 0, buf: 0,
     jumped: false, dj: false, slip: 0, slipCd: 0, slipAir: false, act: 0, actCd: 0, dash: 0, dx: 1, dy: 0, dashAir: false,
     slam: false, glide: false, swim: false, dart: 0, dartCd: 0, fly: false, stam: 2.5, steam: STEAM, drop: 0, hp: 4, max: 4,
-    inv: 0, stun: 0, sx: x, sy: y, safeT: 0, run: 0, air: 0, fallFrom: y, cramped: 0, swap: 0, shield: 0, up: 0,
+    inv: 0, stun: 0, sx: x, sy: y, safeT: 0, run: 0, air: 0, fallFrom: y, cramped: 0, swap: 0, shield: 0, up: 0, belt: null,
   };
 }
 export const box = (p) => ({ x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h });
@@ -192,7 +192,9 @@ export function stepPlayer(g, p, i, dt) {
   }
   const wasMover = p.mover;
   if (p.ground && wasMover) { move(g, p, wasMover.dx, 0, false); if (wasMover.dy < 0 || wasMover.dy > 0) p.y = Math.min(p.y + Math.max(0, wasMover.dy), wasMover.y); if (wasMover.dy < 0) p.y = wasMover.y; }
-  const vy0 = p.vy, h = move(g, p, p.vx * dt, p.vy * dt);
+  // on the winch the floor turns instead: a wheel is held in the cradle, feet just slip
+  const belt = p.ground && p.vy >= 0 ? p.belt : null;
+  const vy0 = p.vy, h = move(g, p, !belt ? p.vx * dt : belt.hold ? (belt.x - p.x) * Math.min(1, 10 * dt) : p.vx * dt * 0.16, p.vy * dt);
   if (h.l || h.r) { if (p.form === "wheel" && Math.abs(p.vx) > 330) g.fx("bump", p); if (p.slip <= 0) p.vx = 0; }
   if (h.u && p.vy < 0) p.vy = 0;
   p.mover = h.mover; p.ground = h.d;
