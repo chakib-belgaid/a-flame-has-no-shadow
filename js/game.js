@@ -138,8 +138,10 @@ export class Game {
   sfx(n, v) { this.sound.play?.(n, v); }
   bump(n) { this.shake = Math.min(18, Math.max(this.shake, n)); }
   puff(kind, x, y, extra) { if (this.parts.length < 420) this.parts.push({ kind, x, y, vx: (this.rand() - 0.5) * 220, vy: (this.rand() - 0.7) * 220, t: 0, life: 0.5 + this.rand() * 0.7, a: this.rand() * 6.3, s: 0.6 + this.rand() * 0.9, extra }); }
-  burst(kind, x, y, n, extra) { for (let i = 0; i < n; i++) this.puff(kind, x, y, extra); }
+  burst(kind, x, y, n, extra) { this.life?.burst(kind, x, y, n); for (let i = 0; i < n; i++) this.puff(kind, x, y, extra); }
+  // `life` is the renderer's: it makes things sway and spark, and nothing here waits for it.
   fx(n, p) {
+    this.life?.on(n, p);
     const x = p.x, y = p.y, k = SIZES[p.size].k;
     if (n === "jump" || n === "land") { this.burst("ink", x, y, n === "land" ? 5 : 3); this.sfx(n, p.size); }
     else if (n === "size") { this.burst("ink", x, y - p.h / 2, 7); this.sfx(["small", "mid", "great"][p.size]); }
@@ -155,7 +157,7 @@ export class Game {
   // --- hurting ---
   hurt(dmg, x, why) {
     const p = this.player; if (p.inv > 0 || this.dead || this.script || this.mode !== "play" || p.form === "crown" && why !== "dark") return false;
-    p.hp -= dmg; p.inv = 1.25; p.stun = 0.2; p.dash = p.slip = 0; p.slam = false; p.vx = (p.x < x ? -1 : 1) * 300; p.vy = p.swim ? p.vy : -330; this.stop = 0.09; this.bump(9); this.sfx("hurt"); this.burst("ink", p.x, p.y - p.h / 2, 16);
+    p.hp -= dmg; p.inv = 1.25; p.stun = 0.2; p.dash = p.slip = 0; p.slam = false; p.vx = (p.x < x ? -1 : 1) * 300; p.vy = p.swim ? p.vy : -330; this.stop = 0.09; this.life?.on("hurt", p); this.bump(9); this.sfx("hurt"); this.burst("ink", p.x, p.y - p.h / 2, 16);
     if (p.hp <= 0) this.die(); return true;
   }
   pinned() {
@@ -372,12 +374,12 @@ export class Game {
   }
   hitFoe(f, h) {
     const p = this.player; if (h.kind === "dust") { f.sleep = 3; f.vx *= 0.2; if (!h.dmg) return; } const g0 = guard(f, h, p); if (h.kind === "ring") f.stun = Math.max(f.stun, 2);
-    if (!g0) { if (!h.dmg) return; this.sfx("parry"); this.bump(3); this.burst("spark", (f.x + p.x) / 2, f.y - f.h * 0.6, 4); if (p.ground) p.vx = -Math.sign(f.x - p.x) * 260; if (h.kind === "stomp" && f.kind !== "tack") p.vy = -480; const k = "tink_" + f.kind; if (!this.flags[k] && KNOT.armour[f.kind]) { this.flags[k] = true; this.ui.whisper?.(KNOT.armour[f.kind]); } return; }
+    if (!g0) { if (!h.dmg) return; this.life?.clang((f.x + p.x) / 2, f.y - f.h * 0.6); this.sfx("parry"); this.bump(3); this.burst("spark", (f.x + p.x) / 2, f.y - f.h * 0.6, 4); if (p.ground) p.vx = -Math.sign(f.x - p.x) * 260; if (h.kind === "stomp" && f.kind !== "tack") p.vy = -480; const k = "tink_" + f.kind; if (!this.flags[k] && KNOT.armour[f.kind]) { this.flags[k] = true; this.ui.whisper?.(KNOT.armour[f.kind]); } return; }
     const dmg = h.dmg * g0 * [2, 1, 0.6][f.size]; f.hp -= dmg; f.flash = 0.14; f.stun = Math.max(f.stun, 0.12); const dir = Math.sign(f.x - p.x) || p.face; if (!f.fixed) { f.vx = dir * h.kb * [1.4, 1, 0.45][f.size]; if (!f.fly) f.vy = Math.min(f.vy, -110); }
     if (h.kind === "stomp" || (h.kind === "lash" && p.actDir === "down")) { p.vy = -600; p.slipAir = p.dashAir = false; p.jumped = false; }
     if (h.kind === "cut") { p.dashAir = false; p.actCd = Math.min(p.actCd, 0.12); }
-    this.stop = Math.max(this.stop, dmg ? 0.045 : 0.02); this.bump(2 + dmg); this.sfx(dmg ? "hit" : "tap"); this.burst("scrapink", f.x, f.y - f.h / 2, 4 + dmg * 2);
-    if (f.hp <= 0 && !f.dead) { f.dead = true; f.gone = true; this.sfx("unpin"); this.burst("scrapink", f.x, f.y - f.h / 2, 16); this.mote(f.x, f.y - f.h / 2, 2 + (f.value || 0)); }
+    this.stop = Math.max(this.stop, dmg ? 0.045 : 0.02); this.life?.hit(f.x - dir * f.w * 0.3, f.y - f.h / 2, dmg, dir); this.bump(2 + dmg); this.sfx(dmg ? "hit" : "tap"); this.burst("scrapink", f.x, f.y - f.h / 2, 4 + dmg * 2);
+    if (f.hp <= 0 && !f.dead) { f.dead = true; f.gone = true; this.life?.gone(f); this.sfx("unpin"); this.burst("scrapink", f.x, f.y - f.h / 2, 16); this.mote(f.x, f.y - f.h / 2, 2 + (f.value || 0)); }
   }
   shoot(o) { this.shots.push({ r: 9, g: 0, life: 5, dmg: 1, kind: "blob", a: 0, ...o }); }
   stepShots(dt) {
